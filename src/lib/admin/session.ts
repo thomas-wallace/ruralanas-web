@@ -21,6 +21,10 @@ import 'server-only'
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import path from 'node:path'
+
+import { clientIp } from '@/lib/security/client-ip'
+import { RateLimit } from '@/lib/security/rate-limit'
 
 import { ADMIN_COOKIE, adminSecret, SESSION_TTL_MS } from './token'
 
@@ -75,27 +79,34 @@ export function isAdmin(request: Request): boolean {
 }
 
 /**
- * Freno de fuerza bruta. En memoria del proceso: alcanza para que probar
- * contraseñas a mano sea inviable, y no pretende más que eso.
+ * Freno de fuerza bruta: 8 intentos por IP y 40 entre todas, cada 15 minutos.
+ *
+ * La IP sale de `clientIp`, que no cree en cabeceras que el visitante pueda
+ * escribir; sin una IP confiable, todos comparten los mismos 8. El tope global
+ * frena a quien reparte los intentos entre muchas direcciones. El costo es que
+ * alguien puede dejar el ingreso cerrado 15 minutos: las sesiones ya abiertas
+ * siguen andando.
  */
-const attempts = new Map<string, { count: number; until: number }>()
+const WINDOW_MS = 15 * 60 * 1000
+const dataFile = (name: string) => () =>
+  path.resolve(process.env.CONTENT_DATA_DIR?.trim() || path.join(process.cwd(), '.data', 'content'), name)
 
-export function tooManyAttempts(key: string): boolean {
-  const entry = attempts.get(key)
-  if (!entry) return false
-  if (entry.until < Date.now()) {
-    attempts.delete(key)
-    return false
-  }
-  return entry.count >= 8
+const perVisitor = new RateLimit(8, WINDOW_MS, dataFile('admin-intentos-ip.json'))
+const overall = new RateLimit(40, WINDOW_MS, dataFile('admin-intentos-total.json'))
+
+const visitorKey = (request: Request) => clientIp(request.headers) ?? 'sin-ip-confiable'
+
+/**
+ * Anota un intento de ingreso. `false` si hay que rechazarlo. Se llama **antes**
+ * de leer la contraseña: si se anotara después, muchos pedidos en paralelo
+ * pasarían todos.
+ */
+export function takeLoginAttempt(request: Request): boolean {
+  return perVisitor.take(visitorKey(request)) && overall.take('todos')
 }
 
-export function recordFailure(key: string): void {
-  const entry = attempts.get(key)
-  const until = Date.now() + 15 * 60 * 1000
-  attempts.set(key, { count: (entry?.count ?? 0) + 1, until })
-}
-
-export function clearAttempts(key: string): void {
-  attempts.delete(key)
+/** La contraseña era correcta: ese intento no cuenta. */
+export function loginSucceeded(request: Request): void {
+  perVisitor.reset(visitorKey(request))
+  overall.refund('todos')
 }

@@ -1,3 +1,4 @@
+import { JsonLd } from '@/components/seo/json-ld'
 import { CatalogPeek } from '@/components/home/catalog-peek'
 import { Hero } from '@/components/home/hero'
 import { News } from '@/components/home/news'
@@ -45,10 +46,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   return (
     <div className="relative">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organization) }}
-      />
+      <JsonLd data={organization} />
 
       <Hero dict={dict} />
       <Pillars dict={dict} locale={locale} />

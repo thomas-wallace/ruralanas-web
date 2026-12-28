@@ -10,6 +10,8 @@
 
 import 'server-only'
 
+import { createHash } from 'node:crypto'
+
 export type LeadSource = 'contacto' | 'newsletter' | 'mayorista' | 'aviso-reposicion'
 
 export interface Lead {
@@ -32,9 +34,26 @@ export interface LeadResult {
   error?: string
 }
 
+/** Queda en el registro del servidor: la persona sólo ve "no pudimos enviarlo". */
+function failed(error: string): LeadResult {
+  console.error('[lead] no se pudo entregar:', error)
+  return { ok: false, error }
+}
+
+/**
+ * Clave de idempotencia: un reenvío del mismo formulario en el día no se
+ * duplica, pero otro mensaje de la misma persona, o el aviso de otra pieza, sí
+ * entra. Va como hash para que el email no quede en registros.
+ */
+function idempotencyKey(lead: Lead): string {
+  const day = new Date().toISOString().slice(0, 10)
+  const content = [lead.email.toLowerCase(), lead.productSlug, lead.message, day]
+  return `web:${lead.source}:${createHash('sha256').update(JSON.stringify(content)).digest('hex')}`
+}
+
 async function sendToIntegrationService(lead: Lead): Promise<LeadResult> {
   const url = process.env.INTEGRATION_API_URL
-  if (!url) return { ok: false, error: 'INTEGRATION_API_URL no configurada' }
+  if (!url) return failed('INTEGRATION_API_URL no configurada')
 
   const token = process.env.INTEGRATION_API_TOKEN
 
@@ -45,23 +64,23 @@ async function sendToIntegrationService(lead: Lead): Promise<LeadResult> {
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
+      // El servicio contesta apenas guarda el dato: si tarda, algo anda mal.
+      signal: AbortSignal.timeout(8_000),
       body: JSON.stringify({
         ...lead,
-        // Clave de idempotencia: el servicio no debe crear dos contactos si el
-        // formulario se reenvía. Ver 09-plataforma/servicio-integracion.md.
-        idempotencyKey: `web:${lead.source}:${lead.email.toLowerCase()}`,
+        idempotencyKey: idempotencyKey(lead),
       }),
     })
 
-    if (!response.ok) return { ok: false, error: `El servicio respondió ${response.status}` }
+    if (!response.ok) return failed(`el servicio respondió ${response.status}`)
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'Error de red' }
+    return failed(error instanceof Error ? error.message : 'error de red')
   }
 }
 
 async function logLead(lead: Lead): Promise<LeadResult> {
-  // Estado actual: no hay backend. Se registra para poder verificar el formulario.
+  // Sólo para desarrollo sin el servicio levantado: acá el dato no llega a nadie.
   console.info('[lead]', JSON.stringify({ ...lead, email: lead.email.toLowerCase() }))
   return { ok: true }
 }

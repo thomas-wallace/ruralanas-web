@@ -1,0 +1,20 @@
+# Lista cerrada: a Vercel sube sólo lo que hace falta para compilar la tienda.
+# Todo lo demás queda afuera aunque sea nuevo: .env, staging/ (copia de WordPress
+# y base con datos de clientes), wordpress/, scripts/, respaldos y documentación.
+/*
+!/src
+!/public
+!/package.json
+!/package-lock.json
+!/next.config.ts
+!/postcss.config.mjs
+!/tsconfig.json
+
+# Por si algo de esto apareciera dentro de src/ o public/.
+.env*
+*.sql
+*.gz
+*.zip
+*.tar
+*.csv
+*.xlsx

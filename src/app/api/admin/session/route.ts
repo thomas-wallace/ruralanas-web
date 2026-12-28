@@ -12,12 +12,11 @@ import {
   ADMIN_COOKIE,
   adminEnabled,
   checkPassword,
-  clearAttempts,
   isAdmin,
   issueToken,
-  recordFailure,
+  loginSucceeded,
   SESSION_TTL_MS,
-  tooManyAttempts,
+  takeLoginAttempt,
 } from '@/lib/admin/session'
 
 /** Atributos de la cookie. `__Host-` exige `Secure` y ruta `/`, también al borrarla. */
@@ -46,10 +45,7 @@ export async function POST(request: Request) {
     )
   }
 
-  // Sin cabecera de proxy, todas las visitas comparten cubeta. Es más
-  // restrictivo de lo necesario, no menos, y para esta puerta está bien.
-  const key = request.headers.get('x-forwarded-for') ?? 'local'
-  if (tooManyAttempts(key)) {
+  if (!takeLoginAttempt(request)) {
     return NextResponse.json(
       { error: 'Demasiados intentos. Probá de nuevo en quince minutos.' },
       { status: 429 },
@@ -64,11 +60,10 @@ export async function POST(request: Request) {
   }
 
   if (!checkPassword(password)) {
-    recordFailure(key)
     return NextResponse.json({ error: 'Contraseña incorrecta.' }, { status: 401 })
   }
 
-  clearAttempts(key)
+  loginSucceeded(request)
   const response = NextResponse.json({ authenticated: true })
   response.cookies.set({ ...COOKIE, value: issueToken(), maxAge: SESSION_TTL_MS / 1000 })
   return response

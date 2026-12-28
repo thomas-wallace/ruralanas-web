@@ -6,6 +6,7 @@ import { useActionState } from 'react'
 import { useFormStatus } from 'react-dom'
 
 import { CurrencySwitch } from '@/components/currency/currency-switch'
+import { Honeypot } from '@/components/ui/honeypot'
 import { sendContact, type FormState } from '@/lib/leads/actions'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -89,12 +90,14 @@ export function SiteFooter({
 
           <form action={contactAction} className="flex max-w-[400px] flex-col gap-3">
             <input type="hidden" name="locale" value={locale} />
+            <Honeypot />
             <label className="sr-only" htmlFor="contact-name">
               {dict.footer.name}
             </label>
             <input
               id="contact-name"
               name="name"
+              maxLength={120}
               placeholder={dict.footer.name}
               autoComplete="name"
               className={field}
@@ -106,6 +109,7 @@ export function SiteFooter({
               id="contact-email"
               name="email"
               type="email"
+              maxLength={254}
               placeholder={dict.footer.email}
               autoComplete="email"
               className={field}
@@ -117,6 +121,7 @@ export function SiteFooter({
               id="contact-message"
               name="message"
               rows={3}
+              maxLength={5000}
               placeholder={dict.footer.message}
               className={`${field} resize-y`}
             />

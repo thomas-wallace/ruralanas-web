@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { JsonLd } from '@/components/seo/json-ld'
 import { PostCard } from '@/components/blog/post-card'
 import { Breadcrumbs } from '@/components/layout/breadcrumbs'
 import { blog } from '@/lib/blog'
@@ -80,7 +81,7 @@ export default async function PostPage({
 
   return (
     <div className="bg-paper text-earth">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+      <JsonLd data={schema} />
 
       <article>
         <header className="px-[var(--spacing-gutter)] pt-[clamp(120px,16vh,160px)]">

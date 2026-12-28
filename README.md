@@ -347,8 +347,19 @@ Estas rutas todavía **no alimentan las páginas**: la tienda sigue leyendo de W
 **Leads** — `src/lib/leads/`
 
 Contacto, newsletter y aviso de reposición entran por acciones de servidor, se validan y
-salen por `submitLead()`. Con `LEADS_SINK=log` se escriben en consola; con `http` van al
-servicio, que los deja en HubSpot. El navegador nunca ve un token.
+salen por `submitLead()`. Con `LEADS_SINK=log` se escriben en consola y no llegan a nadie; con
+`http` van al servicio (`09-plataforma/sync`), que los deja en HubSpot. El navegador nunca ve un token.
+
+**Límites y cabeceras** — `src/lib/security/`, `next.config.ts`
+
+- **Ingreso al admin**: 8 intentos por IP y 40 en total cada 15 minutos.
+- **Formularios**: 5 envíos por IP y 60 en total cada 10 minutos, campo trampa y largo máximo.
+- **La IP no se lee de `x-forwarded-for` a secas**, que la escribe cualquiera: ver
+  `TRUSTED_PROXY` en `.env.example`.
+- Las cuentas viven en el proceso (las del admin, también en `CONTENT_DATA_DIR`). **En Vercel
+  cada instancia lleva la suya**: antes de publicar ahí hay que sumar una regla de límite en su
+  firewall para `/api/admin/session`.
+- La CSP completa va en modo aviso (`Content-Security-Policy-Report-Only`); se exige una parte.
 
 **Newsletter** — `src/lib/newsletter/`
 

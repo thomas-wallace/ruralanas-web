@@ -17,6 +17,7 @@ import { usePathname } from 'next/navigation'
 import { useActionState } from 'react'
 import { useFormStatus } from 'react-dom'
 
+import { Honeypot } from '@/components/ui/honeypot'
 import { subscribeNewsletter, type FormState } from '@/lib/leads/actions'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -67,13 +68,7 @@ export function NewsletterSignup({ locale, dict }: { locale: Locale; dict: Dicti
             <input type="hidden" name="locale" value={locale} />
             <input type="hidden" name="origin" value="franja" />
             <input type="hidden" name="consent" value={t.consent} />
-            {/* Trampa para bots: fuera de la vista y del orden de tabulación. */}
-            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-              <label>
-                Web
-                <input type="text" name="website" tabIndex={-1} autoComplete="off" />
-              </label>
-            </div>
+            <Honeypot />
 
             <div className="flex items-end gap-4 border-b border-earth/40 transition-colors focus-within:border-earth">
               <label htmlFor="newsletter-email" className="sr-only">
@@ -83,6 +78,7 @@ export function NewsletterSignup({ locale, dict }: { locale: Locale; dict: Dicti
                 id="newsletter-email"
                 name="email"
                 type="email"
+                maxLength={254}
                 required
                 autoComplete="email"
                 placeholder={t.placeholder}

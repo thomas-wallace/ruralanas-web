@@ -21,10 +21,14 @@ export function absoluteUrl(path: string): string {
 }
 
 /**
- * Si los buscadores pueden indexar este despliegue. Sólo el dominio real: una
- * copia en `*.vercel.app`, un preview o la copia de prueba local competirían
- * con ruralanas.com como contenido duplicado. Los previews de Vercel
- * (`VERCEL_ENV=preview`) nunca se indexan, aunque apunten al dominio.
+ * Si los buscadores pueden indexar este despliegue. Sólo el dominio real y sólo
+ * si está declarado: una copia en `*.vercel.app`, una dirección de prueba como
+ * `nueva.ruralanas.com` o la copia local competirían con ruralanas.com como
+ * contenido duplicado. Si falta `NEXT_PUBLIC_SITE_URL` tampoco se indexa: un
+ * olvido no puede publicar la prueba en Google. En Vercel, además, tiene que ser
+ * el despliegue de producción.
  */
 export const siteIndexable =
-  /(^|\.)ruralanas\.com$/.test(new URL(site.url).hostname) && process.env.VERCEL_ENV !== 'preview'
+  Boolean(process.env.NEXT_PUBLIC_SITE_URL) &&
+  /^(www\.)?ruralanas\.com$/.test(new URL(site.url).hostname) &&
+  (process.env.VERCEL_ENV ?? 'production') === 'production'

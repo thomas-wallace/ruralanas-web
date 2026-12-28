@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { JsonLd } from '@/components/seo/json-ld'
 import { AddToCart } from '@/components/product/add-to-cart'
 import { ProcessFacts } from '@/components/product/process-facts'
 import { ProductGallery } from '@/components/product/product-gallery'
@@ -127,10 +128,7 @@ export default async function ProductPage({
 
   return (
     <div className="bg-paper text-earth">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLd data={jsonLd} />
 
       <div className="mx-auto max-w-[1240px] px-[var(--spacing-gutter)] pb-16 pt-[120px] lg:px-8">
         <nav aria-label="breadcrumb" className="mb-8 font-sans text-[11px] tracking-[0.14em] uppercase">

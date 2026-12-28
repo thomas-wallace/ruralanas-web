@@ -4,6 +4,7 @@ import { useActionState } from 'react'
 import { useFormStatus } from 'react-dom'
 
 import { buttonClass } from '@/components/ui/button'
+import { Honeypot } from '@/components/ui/honeypot'
 import { requestRestockAlert, type FormState } from '@/lib/leads/actions'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -51,6 +52,7 @@ export function RestockForm({
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="productSlug" value={slug} />
+      <Honeypot />
       <div className="flex gap-2">
         <label className="sr-only" htmlFor={`restock-${slug}`}>
           {dict.product.notifyPlaceholder}
@@ -59,6 +61,7 @@ export function RestockForm({
           id={`restock-${slug}`}
           name="email"
           type="email"
+          maxLength={254}
           required
           placeholder={dict.product.notifyPlaceholder}
           className="flex-1 border border-earth/30 bg-transparent px-4 py-3 text-sm text-earth placeholder:text-slate focus:border-olive focus:outline-none"
