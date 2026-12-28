@@ -25,7 +25,6 @@ export const pt: Dictionary = {
     titleTop: 'Tecemos',
     titleBottom: 'qualidade de vida',
     lead: 'Cada peça nasce da lã merino mais pura e das mãos de mais de 150 mulheres rurais do Uruguai.',
-    videoCaption: 'O campo uruguaio · ovelhas merino · lã crua ao vento',
   },
 
   pillars: {

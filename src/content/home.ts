@@ -2,7 +2,7 @@
  * Medios y referencias de la home.
  *
  * Los textos viven en los diccionarios (`lib/i18n`); acá está lo que no se
- * traduce: qué video, qué fotos y qué productos muestra cada sección. Cambiar
+ * traduce: qué fotos y qué productos muestra cada sección. Cambiar
  * una foto o un producto destacado se hace en este archivo y en ningún otro.
  *
  * Las fotos van en `public/media`. Un valor `null` deja el espacio con el marco
@@ -11,8 +11,8 @@
 
 export const homeContent = {
   hero: {
-    /** Id del video de YouTube de fondo (se reproduce sin sonido y en loop). */
-    youtubeId: 'GjAvKP7R8dY',
+    /** Foto de fondo, propia. `position` elige el recorte: es cuadrada y la portada, apaisada. */
+    photo: { src: '/media/nosotros/telar.jpg', position: 'center 35%' },
   },
 
   catalogPeek: {

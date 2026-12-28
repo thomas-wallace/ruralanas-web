@@ -39,7 +39,7 @@ pisan. Parar el dev primero, o compilar desde otra copia del repo.
 
 | Ruta | Estado |
 |---|---|
-| `/[locale]` | Home (v0.2): video de fondo, tres pilares, adelanto del catálogo con líneas Deco y Cuero, local de Punta del Este con tiendas asociadas, galería de cuatro paneles y últimas noticias del blog |
+| `/[locale]` | Home (v0.2): foto de fondo, tres pilares, adelanto del catálogo con líneas Deco y Cuero, local de Punta del Este con tiendas asociadas, galería de cuatro paneles y últimas noticias del blog |
 | `/[locale]/nosotros` | Portada institucional: cifras, quiénes somos, historia, filosofía y equipo |
 | `/[locale]/nosotros/[slug]` | Secciones de Nosotros: `materiales`, `artesanas`, `procesos`, `sustentabilidad` y `en-el-mundo` (el mapa de países alcanzados, que antes estaba en la home) |
 | `/[locale]/noticias` | Blog: notas publicadas en WordPress, con filtro por tema y paginación |
@@ -81,7 +81,7 @@ Ningún texto, foto ni URL vive dentro de un componente. Cada cosa tiene un úni
 | Qué | Dónde |
 |---|---|
 | Textos de interfaz y de la home (ES/EN/PT) | `src/lib/i18n/dictionaries/` |
-| Fotos, video, producto destacado y cantidades de la home | `src/content/home.ts` |
+| Fotos, producto destacado y cantidades de la home | `src/content/home.ts` |
 | Países del mapa de alcance | Admin → Mapa (la lista inicial está en `src/content/world-reach.ts`) |
 | Páginas de Nosotros: secciones, bloques y fotos | `src/content/about/{es,en,pt}.ts` |
 | Línea de tiempo de «Nuestra historia» | Admin → Nosotros (no se toca código) |

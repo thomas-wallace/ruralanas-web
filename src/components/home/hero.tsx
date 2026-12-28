@@ -1,27 +1,7 @@
+import Image from 'next/image'
+
 import { homeContent } from '@/content/home'
 import type { Dictionary } from '@/lib/i18n'
-
-const HERO_VIDEO_ID = homeContent.hero.youtubeId
-
-// `loop` en YouTube sólo funciona si `playlist` repite el mismo id. `mute=1` es
-// obligatorio: los navegadores bloquean el autoplay con sonido.
-const HERO_VIDEO_SRC =
-  `https://www.youtube-nocookie.com/embed/${HERO_VIDEO_ID}?` +
-  new URLSearchParams({
-    autoplay: '1',
-    mute: '1',
-    loop: '1',
-    playlist: HERO_VIDEO_ID,
-    controls: '0',
-    playsinline: '1',
-    rel: '0',
-    disablekb: '1',
-    iv_load_policy: '3',
-    // Subtítulos apagados. YouTube igual los muestra si el visitante los tiene
-    // activados en su cuenta: esa preferencia pesa más que el parámetro.
-    cc_load_policy: '0',
-    modestbranding: '1',
-  }).toString()
 
 export function Hero({ dict }: { dict: Dictionary }) {
   return (
@@ -29,27 +9,19 @@ export function Hero({ dict }: { dict: Dictionary }) {
       id="top"
       className="relative flex min-h-screen items-end overflow-hidden px-[var(--spacing-gutter)] pb-[clamp(120px,16vh,170px)]"
     >
-      {/* Fondo liso y oscuro: es lo que se ve mientras carga el video, o si no
-          carga. Sin textura: un rayado ahí se lee como sitio en construcción. */}
+      {/* Fondo liso y oscuro: es lo que se ve mientras carga la foto. */}
       <div className="absolute inset-0 bg-[#14110e]" />
 
-      {/* Video del campo: decorativo, sin sonido y sin interacción. El contenedor usa
-          unidades de contenedor para cubrir el header entero sin deformar el 16:9. */}
-      <div
-        className="pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden"
-        style={{ containerType: 'size' }}
-        aria-hidden="true"
-      >
-        <iframe
-          src={HERO_VIDEO_SRC}
-          title={dict.hero.videoCaption}
-          tabIndex={-1}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          referrerPolicy="strict-origin-when-cross-origin"
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-0"
-          style={{ width: 'max(100cqw, 177.78cqh)', height: 'max(100cqh, 56.25cqw)' }}
-        />
-      </div>
+      {/* Decorativa: el mensaje está en el texto. */}
+      <Image
+        src={homeContent.hero.photo.src}
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover"
+        style={{ objectPosition: homeContent.hero.photo.position }}
+      />
 
       <div
         className="absolute inset-0"
