@@ -6,6 +6,7 @@ import { JsonLd } from '@/components/seo/json-ld'
 import { AddToCart } from '@/components/product/add-to-cart'
 import { ProcessFacts } from '@/components/product/process-facts'
 import { ProductGallery } from '@/components/product/product-gallery'
+import { ProductReviews } from '@/components/product/product-reviews'
 import { RestockForm } from '@/components/product/restock-form'
 import { AvailabilityBadge } from '@/components/shop/availability-badge'
 import { ProductCard } from '@/components/shop/product-card'
@@ -15,6 +16,7 @@ import { Price } from '@/components/currency/currency-provider'
 import { interpolate } from '@/lib/format'
 import { getDictionary, resolveLocale } from '@/lib/i18n'
 import { locales } from '@/lib/i18n/config'
+import { listReviews } from '@/lib/reviews'
 
 /**
  * Las fichas no se arman al compilar: se generan en la primera visita y quedan
@@ -80,9 +82,10 @@ export default async function ProductPage({
     )
   // Una pieza que va en "Completá el look" no se repite en los relacionados.
   const lookSlugs = product.lookSlugs ?? []
-  const [related, look] = await Promise.all([
+  const [related, look, reviews] = await Promise.all([
     fetchProducts(product.relatedSlugs.filter((item) => !lookSlugs.includes(item))),
     fetchProducts(lookSlugs),
+    product.commerceId ? listReviews({ locale, productId: product.commerceId }) : null,
   ])
 
   const soldOut = product.availability.state === 'sold_out'
@@ -212,6 +215,8 @@ export default async function ProductPage({
           </Reveal>
         </div>
       </section>
+
+      {reviews && <ProductReviews page={reviews} locale={locale} dict={dict} />}
 
       {related.length > 0 && (
         <section className="border-t border-earth/10 px-[var(--spacing-gutter)] py-[clamp(60px,8vh,110px)] lg:px-8">

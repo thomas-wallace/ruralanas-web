@@ -148,6 +148,13 @@ export const en: Dictionary = {
     explore: 'Explore',
   },
 
+  errorPage: {
+    pageTitle: 'We couldn’t load this page',
+    title: 'We dropped a stitch',
+    text: 'This page didn’t load. It’s usually temporary: please try again in a moment.',
+    retry: 'Try again',
+  },
+
   notFound: {
     pageTitle: 'Page not found',
     title: 'This thread leads nowhere',
@@ -243,6 +250,16 @@ export const en: Dictionary = {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     completeLook: 'Complete the look',
+    reviewsTitle: 'What people say about this piece',
+  },
+
+  wishlist: {
+    empty: 'You haven’t saved any pieces yet.',
+    emptyHint: 'Tap this icon on any piece you like and you’ll find it here.',
+    browse: 'Visit the shop',
+    loading: 'Loading your pieces…',
+    error: 'We couldn’t load your list. Your pieces are still saved.',
+    retry: 'Try again',
   },
 
   cart: {

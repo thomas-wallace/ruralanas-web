@@ -219,6 +219,19 @@ videos de YouTube. Las notas están en español; la versión en inglés lo avisa
 
 ## Arquitectura de datos
 
+### Una sola puerta para leer WordPress
+
+Catálogo, noticias, reseñas y contenido del admin se leen con `cachedRead` (`src/lib/wordpress/read.ts`),
+nunca con un `fetch` propio. Caché compartida con etiquetas, un solo pedido por recurso aunque lo pidan
+varias páginas a la vez, hasta cuatro pedidos simultáneos y, si WordPress falla, la última copia buena.
+Juntar pedidos y limitarlos vale por instancia de servidor; la caché y la copia buena son compartidas.
+
+- El stock y el precio **que valen** se piden en vivo al agregar al carrito y al pagar. Si no se pueden
+  confirmar, no se vende.
+- En listados se usa `IntentLink`, que precarga al pasar el mouse o tocar, no por estar a la vista.
+- Sin ninguna copia para mostrar aparece `src/app/[locale]/error.tsx`, con «Probar de nuevo».
+
+
 La web **no habla con el ERP ni con el CRM**. Habla con dos puertos, y del otro lado va a
 estar el servicio de integración descrito en
 [`09-plataforma/servicio-integracion.md`](../../../09-plataforma/servicio-integracion.md).
@@ -279,17 +292,15 @@ habilitar CORS en WooCommerce, el dominio de la tienda no se filtra al cliente, 
 
 Reseñas propias guardadas en WooCommerce ([D-019](../../../00-estrategia/decisiones.md)). Se
 leen por la Store API pública —sin clave y sin costo— y se cargan desde
-`/[idioma]/admin/resenas`, que las crea por la API REST v3. WordPress sigue siendo donde se
-moderan y se borran.
+`/[idioma]/admin/resenas`, que las guarda por el plugin `wordpress/ruralanas-contenido`.
+WordPress sigue siendo donde se moderan y se borran.
 
-Cada reseña cuelga de una pieza concreta. Si no hay ninguna cargada, la sección de la portada
-no se dibuja: el respaldo es `curated.ts`, y ahí sólo va texto real con permiso de quien lo
-escribió.
+Cada reseña cuelga de una pieza concreta y se ve en su ficha; sin reseñas, la sección no se
+dibuja. Una reseña es siempre texto real, con permiso de quien lo escribió.
 
-Para cargar reseñas hacen falta dos cosas en el entorno: `ADMIN_PASSWORD` (mínimo doce
-caracteres) y las claves `WOO_API_KEY` / `WOO_API_SECRET`, que se generan en WooCommerce →
-Ajustes → Avanzado → API REST con permiso de lectura/escritura. Para **leerlas** no hace
-falta ninguna clave.
+Para cargarlas alcanza con el usuario de contenido (`CONTENT_WP_USER`,
+`CONTENT_WP_APP_PASSWORD`). No se usa una clave de WooCommerce: la de lectura/escritura
+también abriría productos y pedidos.
 
 **Acceso al admin** — `src/lib/admin/`
 
@@ -380,12 +391,18 @@ uno de dos lugares, según `CONTENT_STORE`:
   por el plugin `wordpress/ruralanas-contenido`; las fotos y videos van a su biblioteca de
   medios. Entra en el mismo backup que los pedidos y no necesita disco en el servidor de la
   tienda. La tienda se conecta con un usuario de rol «Ruralanas · Contenido de la tienda» y
-  una contraseña de aplicación (`CONTENT_WP_USER`, `CONTENT_WP_APP_PASSWORD`); ese rol sólo
-  puede tocar estos documentos y subir archivos. Instalación en
+  una contraseña de aplicación (`CONTENT_WP_USER`, `CONTENT_WP_APP_PASSWORD`); ese usuario
+  sólo entra por la API y sólo a lo que la tienda usa. Instalación en
   `wordpress/ruralanas-contenido/README.md`.
 - `file` (por defecto) — en el disco (`CONTENT_DATA_DIR`, por defecto `.data/content`), y
   los archivos subidos en `media/`. Sirve en desarrollo; en un servidor propio, la carpeta
   tiene que persistir entre despliegues.
+
+Las fotos (hasta 15 MB) y los videos (hasta 200 MB) suben en partes de 3 MB, porque Vercel
+corta todo pedido de más de 4,5 MB; el plugin las une.
+
+Si WordPress rechaza a la tienda (plugin apagado, contraseña vencida), el sitio sigue en pie
+con el contenido del código y el admin muestra el error en vez de dejar guardar encima.
 
 Mientras nadie guarde, la línea de tiempo sale de `src/content/about/`, el mapa de
 `src/content/world-reach.ts` y las campañas arrancan con un borrador hecho con la sesión de

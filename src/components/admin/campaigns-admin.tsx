@@ -19,6 +19,7 @@ import { slugify } from '@/lib/slug'
 
 import { adminFetch } from './admin-fetch'
 import { adminField, adminLabel, adminLink, adminNotice } from './admin-ui'
+import { uploadMedia } from './upload-media'
 
 const emptyTranslated = (): Translated =>
   Object.fromEntries(locales.map((l) => [l, ''])) as Translated
@@ -91,6 +92,7 @@ function CampaignEditor({
 }) {
   const [language, setLanguage] = useState<Locale>('es')
   const [uploading, setUploading] = useState(0)
+  const [progress, setProgress] = useState(0)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [url, setUrl] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
@@ -119,20 +121,12 @@ function CampaignEditor({
     const added: CampaignMedia[] = []
     for (const file of Array.from(files)) {
       setUploading((n) => n + 1)
+      setProgress(0)
       try {
-        const body = new FormData()
-        body.append('file', file)
-        const response = await adminFetch('/api/admin/medios', { method: 'POST', body })
-        const result = (await response.json().catch(() => ({}))) as {
-          src?: string
-          kind?: 'image' | 'video'
-          error?: string
-        }
-        if (!response.ok || !result.src || !result.kind) {
-          setUploadError(result.error ?? `No se pudo subir «${file.name}».`)
-          continue
-        }
-        added.push({ id: crypto.randomUUID(), kind: result.kind, src: result.src, caption: emptyTranslated() })
+        const { url: src, kind } = await uploadMedia(file, { onProgress: setProgress })
+        added.push({ id: crypto.randomUUID(), kind, src, caption: emptyTranslated() })
+      } catch (error) {
+        setUploadError((error as Error).message)
       } finally {
         setUploading((n) => n - 1)
       }
@@ -305,7 +299,7 @@ function CampaignEditor({
             />
             <span className="text-[13px] text-slate">
               JPG, PNG o WebP hasta 15 MB; MP4 o WebM hasta 200 MB.
-              {uploading > 0 && ` Subiendo ${uploading}…`}
+              {uploading > 0 && ` Subiendo… ${Math.round(progress * 100)} %`}
             </span>
           </div>
           <div className="flex flex-col gap-2">

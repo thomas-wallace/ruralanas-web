@@ -77,6 +77,10 @@ const config: NextConfig = {
   images: {
     // Formatos modernos primero: el catálogo es 100% foto y el LCP depende de esto.
     formats: ['image/avif', 'image/webp'],
+    // Cuánto se guarda cada foto ya achicada. Por defecto es un minuto, y después
+    // se vuelve a bajar el original de WordPress. Una foto cambiada en la
+    // biblioteca de medios tiene otro nombre de archivo, así que no queda vieja.
+    minimumCacheTTL: 60 * 60 * 24 * 30,
     // Las fotos del catálogo se sirven desde la biblioteca de medios de
     // WordPress mientras el módulo 08 no las reemplace.
     remotePatterns: [

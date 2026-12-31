@@ -18,7 +18,8 @@ import type { Locale } from '@/lib/i18n/config'
 
 export interface CatalogRepository {
   listProducts(query: ProductQuery): Promise<ProductSummary[]>
-  getProduct(slug: string, locale: Locale): Promise<Product | null>
+  /** `fresh`: sin caché, para confirmar stock y precio antes de vender. */
+  getProduct(slug: string, locale: Locale, options?: { fresh?: boolean }): Promise<Product | null>
   /** Slugs para `generateStaticParams`. */
   listProductSlugs(): Promise<string[]>
   listCategories(locale: Locale): Promise<CategoryFacet[]>

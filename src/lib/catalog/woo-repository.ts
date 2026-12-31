@@ -22,6 +22,8 @@ import 'server-only'
  * 18 productos, USD con `currency_minor_unit: 0`, once variables por color.
  */
 
+import { cache } from 'react'
+
 import type { CatalogRepository } from './repository'
 import { matchesSearch } from './search'
 import { BEST_SELLERS_COUNT, CURATED_COLLECTIONS } from '@/content/collections'
@@ -44,6 +46,7 @@ import type {
 } from './types'
 import { defaultLocale, type Locale } from '@/lib/i18n/config'
 import { localizeWpApiUrl } from '@/lib/i18n/translatepress'
+import { cachedRead, wpGetJson } from '@/lib/wordpress/read'
 
 export const WOO_CATALOG_TAG = 'catalog'
 
@@ -406,36 +409,64 @@ function baseUrl(): string {
   return url.replace(/\/$/, '')
 }
 
-async function request<T>(path: string, locale: Locale): Promise<T> {
-  const response = await fetch(`${localizeWpApiUrl(baseUrl(), locale)}${path}`, {
-    headers: { accept: 'application/json' },
+/** Lo que usa la tienda. El resto de cada producto no viaja ni se guarda. */
+const PRODUCT_FIELDS =
+  'id,name,slug,type,sku,short_description,description,on_sale,prices,images,categories,attributes,variations,has_options,is_purchasable,is_in_stock,low_stock_remaining'
+
+const apiUrl = (path: string, locale: Locale) => `${localizeWpApiUrl(baseUrl(), locale)}${path}`
+
+/**
+ * La clave es la dirección: español y portugués leen la misma API, así que
+ * comparten la copia.
+ */
+function read<T>(path: string, locale: Locale): Promise<T> {
+  const url = apiUrl(path, locale)
+  return cachedRead<T>({
+    key: url,
     // El stock cambia cuando cambia en el ERP. Cinco minutos es el compromiso
-    // entre no vender lo que no hay y no pegarle a WordPress en cada visita;
-    // el sync puede invalidar antes por /api/revalidate.
-    next: { revalidate: 300, tags: [WOO_CATALOG_TAG] },
+    // entre no mostrar lo que no hay y no pegarle a WordPress en cada visita;
+    // el sync puede invalidar antes por /api/revalidate. Lo que se vende se
+    // confirma en vivo al agregar al carrito.
+    revalidate: 300,
+    tags: [WOO_CATALOG_TAG],
+    load: async () => {
+      const { data } = await wpGetJson<T>(url)
+      // Un 200 vacío o con otra forma no puede reemplazar al catálogo bueno.
+      if (!Array.isArray(data) || data.length === 0) throw new Error(`Catálogo Woo: respuesta vacía en ${path}`)
+      return data
+    },
   })
-
-  if (!response.ok) {
-    throw new Error(`Catálogo Woo: ${response.status} en ${path}`)
-  }
-
-  return (await response.json()) as T
 }
 
 /**
  * El catálogo entero en una sola llamada. Con dieciocho productos filtrar en
  * memoria es más simple y más rápido que traducir cada filtro a la Store API,
  * y da resultados idénticos al mock. Revisar si el catálogo pasa de ~200.
+ *
+ * `cache` lo recuerda mientras se dibuja una página: la ficha lo usa hasta diez
+ * veces (ella misma, sus relacionados y "Completá el look").
  */
-async function allProducts(locale: Locale): Promise<WooProduct[]> {
-  const products = request<WooProduct[]>('/products?per_page=100&catalog_visibility=catalog', locale)
+const allProducts = cache(async (locale: Locale): Promise<WooProduct[]> => {
+  const products = read<WooProduct[]>(
+    `/products?per_page=100&catalog_visibility=catalog&_fields=${PRODUCT_FIELDS}`,
+    locale,
+  )
   if (locale === defaultLocale) return products
 
   const [list, categories] = await Promise.all([
     products,
-    request<WooCategory[]>('/products/categories?per_page=100', locale),
+    read<WooCategory[]>('/products/categories?per_page=100', locale),
   ])
   return list.map((product) => localizeProduct(product, categories, locale))
+})
+
+/** Una pieza, ahora mismo y sin caché: para confirmar stock y precio. */
+async function liveProduct(slug: string, locale: Locale): Promise<WooProduct | null> {
+  const { data } = await wpGetJson<WooProduct[]>(
+    apiUrl(`/products?slug=${encodeURIComponent(slug)}&_fields=${PRODUCT_FIELDS}`, locale),
+  )
+  const found = data.find((product) => product.slug === slug)
+  return found ? localizeProduct(found, [], locale) : null
 }
 
 /**
@@ -504,8 +535,8 @@ function matches(product: WooProduct, query: ProductQuery): boolean {
 async function collectionSlugs(collection: CollectionSlug): Promise<string[]> {
   if (collection !== 'best-sellers') return [...CURATED_COLLECTIONS[collection]]
 
-  const top = await request<Pick<WooProduct, 'slug'>[]>(
-    `/products?per_page=${BEST_SELLERS_COUNT}&orderby=popularity&order=desc&catalog_visibility=catalog`,
+  const top = await read<Pick<WooProduct, 'slug'>[]>(
+    `/products?per_page=${BEST_SELLERS_COUNT}&orderby=popularity&order=desc&catalog_visibility=catalog&_fields=slug`,
     defaultLocale,
   )
   return top.map((product) => product.slug)
@@ -547,7 +578,11 @@ export const wooCatalogRepository: CatalogRepository = {
     return query.limit ? summaries.slice(0, query.limit) : summaries
   },
 
-  async getProduct(slug: string, locale: Locale): Promise<Product | null> {
+  async getProduct(slug: string, locale: Locale, options?: { fresh?: boolean }): Promise<Product | null> {
+    if (options?.fresh) {
+      const live = await liveProduct(slug, locale)
+      return live ? toProduct(live, locale, []) : null
+    }
     const products = await allProducts(locale)
     const found = products.find((product) => product.slug === slug)
     return found ? toProduct(found, locale, products) : null

@@ -24,6 +24,8 @@ import {
   writeDocument,
 } from '@/lib/content-store'
 
+import { cachedRead } from '@/lib/wordpress/read'
+
 import { COUNTRY_PATHS } from './geometry'
 import type { CountryCode } from './types'
 
@@ -79,12 +81,14 @@ export const salesAvailable = () => contentStoreKind === 'wordpress' && wordpres
 export async function getSales(options?: { fresh?: boolean }): Promise<SalesByCountry> {
   if (!salesAvailable()) return {}
   try {
-    const response = await wordpressRequest(
-      '/ruralanas/v1/paises-ventas',
-      options?.fresh ? { cache: 'no-store' } : { next: { revalidate: 3600, tags: [SALES_TAG] } },
-    )
-    if (!response.ok) throw new Error(`WordPress respondió ${response.status}`)
-    const body = (await response.json()) as Record<string, { since?: unknown; order?: unknown }>
+    const load = async () => {
+      const response = await wordpressRequest('/ruralanas/v1/paises-ventas')
+      if (!response.ok) throw new Error(`WordPress respondió ${response.status}`)
+      return (await response.json()) as Record<string, { since?: unknown; order?: unknown }>
+    }
+    const body = options?.fresh
+      ? await load()
+      : await cachedRead({ key: 'paises-ventas', revalidate: 3600, tags: [SALES_TAG], load })
     const sales: SalesByCountry = {}
     for (const [code, value] of Object.entries(body ?? {})) {
       if (!isCountryCode(code) || typeof value?.since !== 'string') continue

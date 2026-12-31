@@ -20,7 +20,15 @@ export interface FooterLink {
 
 const INITIAL: FormState = { status: 'idle' }
 
-const PAYMENT_METHODS = ['VISA', 'MASTERCARD', 'PAYPAL', 'MERCADO PAGO']
+/**
+ * Con qué puede pagar quien compra, no quién procesa el cobro: por eso no figura
+ * dLocal. Tiene que coincidir con lo que el checkout cobra de verdad.
+ */
+const PAYMENT_METHODS = [
+  { name: 'Visa', logo: '/pagos/visa.svg' },
+  { name: 'Mastercard', logo: '/pagos/mastercard.svg' },
+  { name: 'PayPal', logo: '/pagos/paypal.svg' },
+]
 
 function SubmitButton({
   label,
@@ -175,16 +183,20 @@ export function SiteFooter({
             <div className="mb-3 font-sans text-[11px] tracking-[0.15em] text-slate">
               {dict.footer.payments.toUpperCase()}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
               {PAYMENT_METHODS.map((method) => (
-                <span
-                  key={method}
-                  className="rounded border border-dashed border-slate/40 px-3 py-1.5 font-sans text-[10px] text-slate"
-                >
-                  {method}
-                </span>
+                <li key={method.name}>
+                  <Image
+                    src={method.logo}
+                    alt={method.name}
+                    width={38}
+                    height={24}
+                    unoptimized
+                    className="h-8 w-auto"
+                  />
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         </div>
       </div>

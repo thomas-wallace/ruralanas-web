@@ -151,6 +151,13 @@ export const es = {
     explore: 'Explorar',
   },
 
+  errorPage: {
+    pageTitle: 'No pudimos cargar la página',
+    title: 'Se nos cortó una hebra',
+    text: 'La página no cargó. Suele ser algo pasajero: probá de nuevo en un momento.',
+    retry: 'Probar de nuevo',
+  },
+
   notFound: {
     pageTitle: 'Página no encontrada',
     title: 'Esta hebra no lleva a ningún lado',
@@ -247,6 +254,16 @@ export const es = {
     zoomIn: 'Ampliar foto',
     zoomOut: 'Achicar foto',
     completeLook: 'Completá el look',
+    reviewsTitle: 'Lo que dicen de esta pieza',
+  },
+
+  wishlist: {
+    empty: 'Todavía no guardaste ninguna prenda.',
+    emptyHint: 'Tocá este ícono en la prenda que te guste y la encontrás acá.',
+    browse: 'Ver la tienda',
+    loading: 'Buscando tus prendas…',
+    error: 'No pudimos cargar tu lista. Tus prendas siguen guardadas.',
+    retry: 'Probar de nuevo',
   },
 
   cart: {

@@ -25,7 +25,7 @@ export function SiteHeader({
   hasCampaigns: boolean
 }) {
   const pathname = usePathname()
-  const { count, wishlist, ready, openDrawer } = useCart()
+  const { count, wishlist, ready, openDrawer, openWishlist } = useCart()
   const [menuOpen, setMenuOpen] = useState(false)
 
   // Cerrar el menú al navegar.
@@ -135,7 +135,9 @@ export function SiteHeader({
 
           <button
             type="button"
+            onClick={openWishlist}
             aria-label={dict.nav.wishlist}
+            aria-haspopup="dialog"
             className="relative cursor-pointer p-1 leading-none text-earth"
           >
             {/* Con algo guardado, el huso pasa a oliva: se nota sin contar. */}

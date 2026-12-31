@@ -148,6 +148,13 @@ export const pt: Dictionary = {
     explore: 'Explorar',
   },
 
+  errorPage: {
+    pageTitle: 'Não conseguimos carregar a página',
+    title: 'Perdemos um ponto',
+    text: 'A página não carregou. Costuma ser algo passageiro: tente de novo em instantes.',
+    retry: 'Tentar de novo',
+  },
+
   notFound: {
     pageTitle: 'Página não encontrada',
     title: 'Este fio não leva a lugar nenhum',
@@ -244,6 +251,16 @@ export const pt: Dictionary = {
     zoomIn: 'Ampliar foto',
     zoomOut: 'Reduzir foto',
     completeLook: 'Complete o look',
+    reviewsTitle: 'O que dizem desta peça',
+  },
+
+  wishlist: {
+    empty: 'Você ainda não salvou nenhuma peça.',
+    emptyHint: 'Toque neste ícone na peça de que gostar e ela aparece aqui.',
+    browse: 'Ver a loja',
+    loading: 'Buscando suas peças…',
+    error: 'Não conseguimos carregar sua lista. Suas peças continuam salvas.',
+    retry: 'Tentar de novo',
   },
 
   cart: {

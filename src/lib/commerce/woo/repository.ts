@@ -241,6 +241,15 @@ function toCart(cart: WooCart): Cart {
  */
 const COOKIE_SESSION = process.env.COMMERCE_SOURCE === 'woo-hosted'
 
+const EMPTY_CART: Cart = {
+  lines: [],
+  itemCount: 0,
+  totals: { currency: 'USD', subtotal: 0, shipping: 0, tax: 0, discount: 0, total: 0, taxIncluded: false },
+  shippingRates: [],
+  needsShipping: false,
+  notices: [],
+}
+
 function credentialsFrom(context: CommerceContext): WooCredentials {
   return {
     cartToken: COOKIE_SESSION ? null : context.token,
@@ -269,6 +278,12 @@ export const wooCommerceRepository: CommerceRepository = {
   needsCustomerAtCheckout: true,
 
   async getCart(context) {
+    // Cada página pregunta por el carrito al abrirse. Sin sesión de Woo está
+    // vacío seguro, y la mayoría de las visitas son así: no se le pregunta.
+    const hasSession = COOKIE_SESSION
+      ? context.cookie?.includes('wp_woocommerce_session_')
+      : context.token
+    if (!hasSession) return { data: EMPTY_CART, token: null }
     return readCart(credentialsFrom(context))
   },
 

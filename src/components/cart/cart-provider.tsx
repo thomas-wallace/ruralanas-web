@@ -87,6 +87,11 @@ interface CartContextValue {
   wishlist: string[]
   toggleWish: (slug: string) => void
   isWished: (slug: string) => boolean
+  /** Saca de la lista las prendas que ya no están en el catálogo. */
+  forgetWishes: (slugs: string[]) => void
+  wishlistOpen: boolean
+  openWishlist: () => void
+  closeWishlist: () => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -119,7 +124,8 @@ export function CartProvider({
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [lastError, setLastError] = useState<CartOutcome | null>(null)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  /** Un solo cajón a la vez: abrir uno cierra el otro. */
+  const [panel, setPanel] = useState<'cart' | 'wishlist' | null>(null)
   const [wishlist, setWishlist] = useState<string[]>([])
 
   /** Serializa las operaciones: dos cambios simultáneos sobre el mismo carrito
@@ -186,11 +192,9 @@ export function CartProvider({
     }
   }, [call, enqueue])
 
-  const toggleWish = useCallback((slug: string) => {
+  const updateWishes = useCallback((change: (current: string[]) => string[]) => {
     setWishlist((current) => {
-      const next = current.includes(slug)
-        ? current.filter((item) => item !== slug)
-        : [...current, slug]
+      const next = change(current)
       try {
         window.localStorage.setItem(WISH_KEY, JSON.stringify(next))
       } catch {
@@ -199,6 +203,23 @@ export function CartProvider({
       return next
     })
   }, [])
+
+  const toggleWish = useCallback(
+    (slug: string) =>
+      updateWishes((current) =>
+        current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug],
+      ),
+    [updateWishes],
+  )
+
+  const forgetWishes = useCallback(
+    (slugs: string[]) => updateWishes((current) => current.filter((item) => !slugs.includes(item))),
+    [updateWishes],
+  )
+
+  const openDrawer = useCallback(() => setPanel('cart'), [])
+  const openWishlist = useCallback(() => setPanel('wishlist'), [])
+  const closePanel = useCallback(() => setPanel(null), [])
 
   const value = useMemo<CartContextValue>(() => {
     const current = cart ?? EMPTY_CART
@@ -220,14 +241,21 @@ export function CartProvider({
         await enqueue(() => call())
       },
       applyCart: setCart,
-      drawerOpen,
-      openDrawer: () => setDrawerOpen(true),
-      closeDrawer: () => setDrawerOpen(false),
+      drawerOpen: panel === 'cart',
+      openDrawer,
+      closeDrawer: closePanel,
       wishlist,
       toggleWish,
       isWished: (slug: string) => wishlist.includes(slug),
+      forgetWishes,
+      wishlistOpen: panel === 'wishlist',
+      openWishlist,
+      closeWishlist: closePanel,
     }
-  }, [mode, cart, ready, busy, lastError, post, call, enqueue, drawerOpen, wishlist, toggleWish])
+  }, [
+    mode, cart, ready, busy, lastError, post, call, enqueue,
+    panel, openDrawer, openWishlist, closePanel, wishlist, toggleWish, forgetWishes,
+  ])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

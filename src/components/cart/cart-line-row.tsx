@@ -8,10 +8,10 @@
  * prometer algo que no existe. En su lugar se muestra la cantidad fija.
  */
 
-import Link from 'next/link'
 
 import { useCart } from './cart-provider'
 import { useFormatPrice } from '@/components/currency/currency-provider'
+import { IntentLink } from '@/components/ui/intent-link'
 import type { CartLine } from '@/lib/commerce/types'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -33,7 +33,7 @@ export function CartLineRow({
 
   return (
     <li className="flex gap-4 border-b border-earth/12 py-4 last:border-b-0">
-      <Link
+      <IntentLink
         href={`/${locale}/tienda/${line.slug}`}
         className="block shrink-0 overflow-hidden bg-paper"
         tabIndex={line.slug ? 0 : -1}
@@ -52,15 +52,15 @@ export function CartLineRow({
         ) : (
           <span className={`${compact ? 'h-20 w-16' : 'h-30 w-24'} block`} />
         )}
-      </Link>
+      </IntentLink>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Link
+        <IntentLink
           href={`/${locale}/tienda/${line.slug}`}
           className="font-display text-[17px] leading-tight text-earth hover:text-olive"
         >
           {line.name}
-        </Link>
+        </IntentLink>
 
         <p className="m-0 font-sans text-[11px] tracking-[0.08em] text-slate uppercase">
           {line.sku}

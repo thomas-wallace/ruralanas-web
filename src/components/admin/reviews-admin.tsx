@@ -7,7 +7,7 @@
  * visitante, y meterla en los diccionarios sólo agregaría ruido a los textos
  * de la tienda.
  *
- * Lo que carga acá va a parar a WooCommerce y sale publicado en la home. Por
+ * Lo que carga acá va a parar a WooCommerce y sale publicado en la ficha de la pieza. Por
  * eso el formulario pide la pieza: una reseña siempre es de algo concreto.
  */
 
@@ -107,8 +107,9 @@ export function ReviewsAdmin({ locale }: { locale: Locale }) {
 
         {data && !data.canCreate ? (
           <p className="m-0 border-l-2 border-caramel bg-caramel/10 px-4 py-3 text-[14px] leading-relaxed text-slate">
-            El origen de reseñas activo es el curado, que se edita en el código. Para cargar desde
-            acá hay que poner <code>REVIEWS_SOURCE=woo</code>.
+            Para cargar reseñas desde acá falta conectar la tienda con WordPress
+            (<code>CONTENT_WP_USER</code> y <code>CONTENT_WP_APP_PASSWORD</code>) y tener{' '}
+            <code>REVIEWS_SOURCE=woo</code>.
           </p>
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-4">
@@ -154,7 +155,7 @@ export function ReviewsAdmin({ locale }: { locale: Locale }) {
 
             <p className="m-0 text-[12px] leading-relaxed text-slate">
               Cargá sólo texto real, con permiso de quien lo escribió. Va a aparecer con su nombre
-              en la portada del sitio.
+              en la ficha de la pieza.
             </p>
 
             {error && (
@@ -191,8 +192,8 @@ export function ReviewsAdmin({ locale }: { locale: Locale }) {
 
         {!data || data.reviews.length === 0 ? (
           <p className="m-0 text-[15px] leading-relaxed text-slate">
-            Todavía no hay ninguna. Mientras la lista esté vacía, la sección de la portada no
-            muestra testimonios.
+            Todavía no hay ninguna. Mientras una pieza no tenga reseñas, su ficha no
+            muestra la sección.
           </p>
         ) : (
           <ul className="m-0 list-none border-t border-earth/12 p-0">

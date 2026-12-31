@@ -108,16 +108,32 @@ function maxUnitsOf(product: Product): number {
   }
 }
 
+/**
+ * Stock y precio en vivo, sin caché. Si no se pueden confirmar no se vende: con
+ * piezas únicas, dar por buena la copia es prometer la que otro se llevó.
+ */
+async function confirmProduct(slug: string, context: CommerceContext): Promise<Product | null> {
+  try {
+    return await catalog.getProduct(slug, context.locale, { fresh: true })
+  } catch (error) {
+    throw new CommerceError('upstream', 'No pudimos confirmar el stock de la pieza.', String(error))
+  }
+}
+
 async function build(
   stored: StoredCart,
   context: CommerceContext,
+  /** Piezas ya confirmadas en vivo: mandan sobre las de la caché. */
+  confirmed: ReadonlyMap<string, Product | null> = new Map(),
 ): Promise<{ cart: Cart; stored: StoredCart }> {
   const lines: CartLine[] = []
   const kept: StoredLine[] = []
   const notices: string[] = []
 
   for (const line of stored.lines) {
-    const product = await catalog.getProduct(line.slug, context.locale)
+    const product = confirmed.has(line.slug)
+      ? confirmed.get(line.slug)
+      : await catalog.getProduct(line.slug, context.locale)
     if (!product) {
       notices.push('Una pieza dejó de estar en el catálogo y se quitó del carrito.')
       continue
@@ -182,8 +198,9 @@ async function build(
 async function respond(
   stored: StoredCart,
   context: CommerceContext,
+  confirmed?: ReadonlyMap<string, Product | null>,
 ): Promise<CommerceResult<Cart>> {
-  const built = await build(stored, context)
+  const built = await build(stored, context, confirmed)
   return { data: built.cart, token: encode(built.stored) }
 }
 
@@ -202,7 +219,7 @@ export const localCommerceRepository: CommerceRepository = {
 
   async addItem(context, { sku, slug, quantity, variation }) {
     const stored = decode(context.token)
-    const product = await catalog.getProduct(slug, context.locale)
+    const product = await confirmProduct(slug, context)
     if (!product) {
       throw new CommerceError('not_found', 'Esa pieza no está en el catálogo.')
     }
@@ -234,7 +251,7 @@ export const localCommerceRepository: CommerceRepository = {
         )
       : [...stored.lines, { sku, slug, quantity, value, label: value }]
 
-    return respond({ ...stored, lines }, context)
+    return respond({ ...stored, lines }, context, new Map([[slug, product]]))
   },
 
   async updateItem(context, { key, quantity }) {
@@ -284,7 +301,17 @@ export const localCommerceRepository: CommerceRepository = {
     const cached = idempotency.get(request.idempotencyKey)
     if (cached) return { data: cached, token: context.token }
 
-    const { data: cart } = await respond(decode(context.token), context)
+    const stored = decode(context.token)
+    const slugs = [...new Set(stored.lines.map((line) => line.slug))]
+    const confirmed = new Map(
+      await Promise.all(slugs.map(async (slug) => [slug, await confirmProduct(slug, context)] as const)),
+    )
+    const { data: cart } = await respond(stored, context, confirmed)
+    // Algo se agotó o quedó menos desde que se armó el carrito: no se cierra un
+    // pedido distinto del que la persona vio.
+    if (cart.notices.length > 0) {
+      throw new CommerceError('out_of_stock', 'Cambió la disponibilidad de una pieza.', cart.notices.join(' '))
+    }
     if (cart.lines.length === 0) {
       throw new CommerceError('invalid_request', 'El carrito está vacío.')
     }

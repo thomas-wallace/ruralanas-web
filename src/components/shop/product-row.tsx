@@ -1,10 +1,10 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
 import { AvailabilityBadge } from '@/components/shop/availability-badge'
 import { QuickAdd } from '@/components/shop/quick-add'
 import { useFormatPrice } from '@/components/currency/currency-provider'
+import { IntentLink } from '@/components/ui/intent-link'
 import type { ProductSummary } from '@/lib/catalog/types'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -28,7 +28,7 @@ export function ProductRow({
 
   return (
     <div className="grid grid-cols-[64px_1fr_auto] items-center gap-4 border-b border-earth/12 px-2 py-3.5 transition-colors hover:bg-paper sm:grid-cols-[86px_1.6fr_1fr_110px_130px] sm:gap-5">
-      <Link href={href} className="relative block h-16 w-16 overflow-hidden bg-paper sm:h-[86px] sm:w-[86px]">
+      <IntentLink href={href} className="relative block h-16 w-16 overflow-hidden bg-paper sm:h-[86px] sm:w-[86px]">
         <Image
           src={product.image.src}
           alt={product.image.alt}
@@ -36,12 +36,12 @@ export function ProductRow({
           sizes="86px"
           className="object-cover"
         />
-      </Link>
+      </IntentLink>
 
       <div className="min-w-0">
-        <Link href={href} className="text-[15px] font-semibold text-earth hover:underline">
+        <IntentLink href={href} className="text-[15px] font-semibold text-earth hover:underline">
           {product.name}
-        </Link>
+        </IntentLink>
         <div className="mt-0.5 truncate text-xs text-slate">
           {product.colorName}
           {product.technique ? ` · ${dict.techniques[product.technique]}` : ''}

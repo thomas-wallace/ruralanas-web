@@ -6,19 +6,24 @@ import 'server-only'
  * **Lectura** por la Store API pública (`/products/reviews`): sin clave, sin
  * costo y sin CORS, porque la llamada sale del servidor.
  *
- * **Escritura** por la API REST v3 de WooCommerce, que sí pide clave. Es lo
- * que permite que la página de admin del storefront cargue una reseña: el
- * panel de WordPress modera y edita reseñas, pero no tiene botón para crear
- * una desde cero, así que sin esto no habría forma de cargar a mano las
- * reseñas que la gente deja por WhatsApp o en el local.
+ * **Escritura** por el plugin `wordpress/ruralanas-contenido`, con el mismo
+ * usuario que guarda el resto del admin. La API de WooCommerce pediría una clave
+ * de lectura/escritura, que también abre productos y pedidos.
  *
  * Verificado el 05-09-2026: `GET /wp-json/wc/store/v1/products/reviews`
  * responde `[]` en la instalación, o sea que el sistema está activo y vacío.
  */
 
 import { stripTags } from '@/lib/catalog/woo-text'
+import { wordpressFailure, wordpressRequest } from '@/lib/content-store'
+import { cachedRead, wpGetJson } from '@/lib/wordpress/read'
 import type { NewReview, ReviewsQuery, ReviewsRepository } from './repository'
 import type { Review, ReviewsPage } from './types'
+
+export const REVIEWS_TAG = 'reviews'
+
+/** El máximo que da la Store API por página. */
+const PER_PAGE = 100
 
 interface WooReview {
   id: number
@@ -38,11 +43,6 @@ function storeApiBase(): string {
   const url = process.env.WOO_STORE_API_URL
   if (!url) throw new Error('WOO_STORE_API_URL no está configurada.')
   return url.replace(/\/$/, '')
-}
-
-/** `https://sitio/wp-json/wc/store/v1` → `https://sitio/wp-json/wc/v3` */
-function adminApiBase(): string {
-  return storeApiBase().replace(/\/wc\/store\/v\d+$/, '/wc/v3')
 }
 
 function slugFromPermalink(permalink: string): string {
@@ -74,24 +74,36 @@ function toReview(raw: WooReview): Review {
   }
 }
 
-async function fetchAll(productId?: string): Promise<WooReview[]> {
-  const params = new URLSearchParams({ per_page: '100' })
+async function fetchReviews(productId?: string): Promise<WooReview[]> {
+  const params = new URLSearchParams({ per_page: String(PER_PAGE) })
   if (productId) params.set('product_id', productId)
+  const url = `${storeApiBase()}/products/reviews?${params}`
 
-  const response = await fetch(`${storeApiBase()}/products/reviews?${params}`, {
-    headers: { accept: 'application/json' },
+  return cachedRead<WooReview[]>({
+    key: url,
     // Una reseña nueva no puede tardar horas en aparecer, pero tampoco hace
     // falta pegarle a WordPress en cada visita. Cinco minutos, y el admin
     // invalida al publicar.
-    next: { revalidate: 300, tags: ['reviews'] },
+    revalidate: 300,
+    tags: [REVIEWS_TAG],
+    load: async () => {
+      const { data } = await wpGetJson<unknown>(url)
+      if (!Array.isArray(data)) throw new Error('Reseñas: respuesta inesperada')
+      return data as WooReview[]
+    },
   })
-
-  if (!response.ok) throw new Error(`Reseñas: ${response.status}`)
-  const data = (await response.json()) as unknown
-  return Array.isArray(data) ? (data as WooReview[]) : []
 }
 
-export const REVIEWS_TAG = 'reviews'
+/**
+ * Las de una pieza salen de la lista completa, así todas las fichas comparten
+ * un pedido. Si algún día no entran en una página, cada ficha pide las suyas.
+ */
+async function fetchAll(productId?: string): Promise<WooReview[]> {
+  const all = await fetchReviews()
+  if (!productId) return all
+  if (all.length >= PER_PAGE) return fetchReviews(productId)
+  return all.filter((review) => String(review.product_id) === productId)
+}
 
 export const wooReviewsRepository: ReviewsRepository = {
   kind: 'woo',
@@ -118,44 +130,19 @@ export const wooReviewsRepository: ReviewsRepository = {
   },
 
   async create(review: NewReview): Promise<Review> {
-    const key = process.env.WOO_API_KEY
-    const secret = process.env.WOO_API_SECRET
-    if (!key || !secret) {
-      throw new Error(
-        'Faltan WOO_API_KEY y WOO_API_SECRET. Se generan en WooCommerce → Ajustes → Avanzado → API REST, con permiso de lectura/escritura.',
-      )
-    }
-
-    const response = await fetch(`${adminApiBase()}/products/reviews`, {
+    const response = await wordpressRequest('/ruralanas/v1/resenas', {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        // Autenticación básica sobre HTTPS. Las claves NUNCA van en la URL:
-        // quedarían escritas en los registros del servidor y del proxy.
-        authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
-      },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        product_id: Number(review.productId),
-        review: review.text,
-        reviewer: review.author,
-        reviewer_email: review.email,
-        rating: review.rating,
-        status: 'approved',
+        producto: Number(review.productId),
+        autor: review.author,
+        email: review.email,
+        texto: review.text,
+        estrellas: review.rating,
       }),
       cache: 'no-store',
     })
-
-    if (response.status === 401) {
-      throw new Error(
-        'WooCommerce rechazó las claves. Si son correctas, el hosting puede estar quitando la cabecera Authorization: hay que habilitarla en el servidor.',
-      )
-    }
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '')
-      throw new Error(`WooCommerce devolvió ${response.status}. ${detail.slice(0, 300)}`)
-    }
-
+    if (!response.ok) throw await wordpressFailure(response, 'guardar la reseña')
     return toReview((await response.json()) as WooReview)
   },
 }

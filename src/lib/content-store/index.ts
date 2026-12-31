@@ -17,7 +17,7 @@ import 'server-only'
 import { revalidateTag } from 'next/cache'
 
 import { fileStore } from './file'
-import type { ContentStore, MediaExtension, ReadOptions } from './types'
+import type { ContentStore, MediaPart, ReadOptions, SavedMedia } from './types'
 import { documentTag, wordpressConfigured, wordpressStore } from './wordpress'
 
 export const contentStoreKind = process.env.CONTENT_STORE === 'wordpress' ? 'wordpress' : 'file'
@@ -46,9 +46,9 @@ export async function writeDocument(name: string, data: unknown): Promise<void> 
   revalidateTag(documentTag(name))
 }
 
-/** Guarda una foto o un video y devuelve su URL pública. */
-export function saveMedia(data: Buffer, extension: MediaExtension, originalName: string): Promise<string> {
-  return store.saveMedia(data, extension, originalName)
+/** Guarda un pedazo de una foto o un video; con el último devuelve su URL pública. */
+export function saveMediaPart(part: MediaPart): Promise<SavedMedia | null> {
+  return store.savePart(part)
 }
 
 /**
@@ -64,5 +64,5 @@ export function uploadOrigins(): string[] {
 }
 
 export { findMedia } from './file'
-export { failure as wordpressFailure, uploadToLibrary, wordpressConfigured, wordpressRequest } from './wordpress'
+export { failure as wordpressFailure, saveLibraryPart, wordpressConfigured, wordpressRequest } from './wordpress'
 export { MEDIA_TYPES, type MediaExtension } from './types'

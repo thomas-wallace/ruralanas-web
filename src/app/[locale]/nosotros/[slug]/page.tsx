@@ -11,8 +11,10 @@ import { getDictionary, resolveLocale } from '@/lib/i18n'
 import { locales } from '@/lib/i18n/config'
 import { routes } from '@/lib/routes'
 
-// Sólo existen las secciones declaradas en el contenido.
-export const dynamicParams = false
+// Tiene que ser `true`: con `false`, al guardar algo en el admin Next descarta la
+// página armada y ya no la vuelve a generar, y queda en 404. Una sección que no
+// existe da 404 igual, por el `notFound()` de abajo.
+export const dynamicParams = true
 
 export async function generateStaticParams() {
   const perLocale = await Promise.all(

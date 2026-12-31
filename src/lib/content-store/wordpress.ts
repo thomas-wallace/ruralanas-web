@@ -19,7 +19,8 @@ import 'server-only'
  * La dirección es la misma API que ya usa el blog (`WP_API_URL`), sin `/wp/v2`.
  */
 
-import { MEDIA_TYPES, type ContentStore, type MediaExtension, type ReadOptions } from './types'
+import { cachedRead, wpGet } from '@/lib/wordpress/read'
+import type { ContentStore, MediaExtension, MediaPart, ReadOptions, SavedMedia } from './types'
 
 /** Etiqueta de caché de un documento. Guardarlo la invalida. */
 export const documentTag = (name: string) => `content:${name}`
@@ -58,16 +59,16 @@ export async function failure(response: Response, what: string): Promise<Error> 
  */
 export async function wordpressRequest(
   pathname: string,
-  init: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {},
+  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
 ): Promise<Response> {
   const root = restRoot()
   if (!root || !wordpressConfigured()) {
     throw new Error('Falta CONTENT_WP_USER o CONTENT_WP_APP_PASSWORD (o WP_API_URL).')
   }
-  return fetch(`${root}${pathname}`, {
-    ...init,
-    headers: { authorization: authorization(), accept: 'application/json', ...init.headers },
-  })
+  const headers = { authorization: authorization(), accept: 'application/json', ...init.headers }
+  // Leer pasa por la fila común; una escritura no se reintenta sola.
+  if (!init.method || init.method === 'GET') return wpGet(`${root}${pathname}`, headers)
+  return fetch(`${root}${pathname}`, { cache: 'no-store', ...init, headers })
 }
 
 /** Nombre legible en la biblioteca de medios: el original, sin caracteres raros. */
@@ -83,27 +84,27 @@ function libraryName(originalName: string, extension: MediaExtension): string {
 }
 
 /**
- * Sube un archivo a la biblioteca de medios. Devuelve también su id, que hace
- * falta para usarlo como imagen destacada de una noticia.
+ * Pasa un pedazo de archivo al plugin, que con el último lo arma y lo guarda en
+ * la biblioteca de medios. El id de la biblioteca hace falta para usarlo como
+ * imagen destacada de una noticia.
  */
-export async function uploadToLibrary(
-  data: Buffer,
-  extension: MediaExtension,
-  originalName: string,
-): Promise<{ id: number; url: string }> {
-  const response = await wordpressRequest('/wp/v2/media', {
+export async function saveLibraryPart(part: MediaPart): Promise<SavedMedia | null> {
+  const query = new URLSearchParams({
+    desde: String(part.offset),
+    total: String(part.total),
+    nombre: libraryName(part.name, part.extension),
+  })
+  const response = await wordpressRequest(`/ruralanas/v1/subidas/${part.id}?${query}`, {
     method: 'POST',
     cache: 'no-store',
-    headers: {
-      'content-type': MEDIA_TYPES[extension],
-      'content-disposition': `attachment; filename="${libraryName(originalName, extension)}"`,
-    },
-    body: new Uint8Array(data),
+    headers: { 'content-type': 'application/octet-stream' },
+    body: new Uint8Array(part.data),
   })
   if (!response.ok) throw await failure(response, 'subir el archivo')
-  const body = (await response.json()) as { id?: number; source_url?: string }
-  if (!body.id || !body.source_url) throw new Error('WordPress no devolvió la dirección del archivo.')
-  return { id: body.id, url: body.source_url }
+  const body = (await response.json()) as { completo?: boolean; id?: number; url?: string }
+  if (!body.completo) return null
+  if (!body.id || !body.url) throw new Error('WordPress no devolvió la dirección del archivo.')
+  return { id: body.id, url: body.url }
 }
 
 export const wordpressStore: ContentStore = {
@@ -114,15 +115,33 @@ export const wordpressStore: ContentStore = {
       console.warn(`[content-store] WordPress sin configurar: «${name}» sale del código.`)
       return null
     }
-    const response = await wordpressRequest(
-      `/ruralanas/v1/documentos/${name}`,
-      options.fresh
-        ? { cache: 'no-store' }
-        : { next: { revalidate: REVALIDATE_SECONDS, tags: ['content', documentTag(name)] } },
-    )
-    if (!response.ok) throw await failure(response, `leer «${name}»`)
-    const body = (await response.json()) as { data?: T | null }
-    return body.data ?? null
+
+    const load = async (): Promise<T | null> => {
+      const response = await wordpressRequest(`/ruralanas/v1/documentos/${name}`)
+      if (!response.ok) {
+        const error = await failure(response, `leer «${name}»`)
+        // Plugin apagado o contraseña vencida: no se arregla solo, y sin esto se
+        // caería la tienda entera (el menú mira si hay campañas). El visitante ve
+        // el contenido del código; el admin sí recibe el error, para no guardar
+        // encima. Una falla pasajera se deja pasar: `cachedRead` sirve lo último
+        // que leyó bien en vez de cambiarlo por contenido viejo.
+        if (!options.fresh && [401, 403, 404].includes(response.status)) {
+          console.error(`[content-store] ${error.message}. Se muestra el contenido del código.`)
+          return null
+        }
+        throw error
+      }
+      const body = (await response.json()) as { data?: T | null }
+      return body.data ?? null
+    }
+
+    if (options.fresh) return load()
+    return cachedRead({
+      key: `${restRoot()}/ruralanas/v1/documentos/${name}`,
+      revalidate: REVALIDATE_SECONDS,
+      tags: ['content', documentTag(name)],
+      load,
+    })
   },
 
   async write(name: string, data: unknown): Promise<void> {
@@ -135,7 +154,5 @@ export const wordpressStore: ContentStore = {
     if (!response.ok) throw await failure(response, `guardar «${name}»`)
   },
 
-  async saveMedia(data: Buffer, extension: MediaExtension, originalName: string): Promise<string> {
-    return (await uploadToLibrary(data, extension, originalName)).url
-  },
+  savePart: saveLibraryPart,
 }

@@ -1,6 +1,6 @@
 import Image from 'next/image'
-import Link from 'next/link'
 
+import { IntentLink } from '@/components/ui/intent-link'
 import type { PostSummary } from '@/lib/blog'
 import { formatDate } from '@/lib/format'
 import type { Locale } from '@/lib/i18n'
@@ -23,7 +23,7 @@ export function PostCard({
 
   return (
     <article className="group flex flex-col">
-      <Link href={routes.post(locale, post.slug)} className="flex flex-col" lang={post.language}>
+      <IntentLink href={routes.post(locale, post.slug)} className="flex flex-col" lang={post.language}>
         <div className="relative aspect-16/10 overflow-hidden bg-ash">
           {post.image && (
             <Image
@@ -45,7 +45,7 @@ export function PostCard({
         <Heading className="mb-0 mt-2 font-display text-[22px] font-medium leading-tight text-earth transition-colors group-hover:text-earth">
           {post.title}
         </Heading>
-      </Link>
+      </IntentLink>
     </article>
   )
 }

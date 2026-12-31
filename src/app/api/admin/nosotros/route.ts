@@ -24,7 +24,12 @@ function unauthorized() {
 
 export async function GET(request: Request) {
   if (!isAdmin(request)) return unauthorized()
-  return NextResponse.json({ entries: await getTimeline({ fresh: true }) })
+  try {
+    return NextResponse.json({ entries: await getTimeline({ fresh: true }) })
+  } catch (error) {
+    console.error('[admin/nosotros] GET', error)
+    return NextResponse.json({ error: `No se pudo leer la línea de tiempo. ${(error as Error).message}` }, { status: 502 })
+  }
 }
 
 export async function PUT(request: Request) {
@@ -44,7 +49,7 @@ export async function PUT(request: Request) {
     await saveTimeline(parsed.entries)
   } catch (error) {
     console.error('[admin/nosotros] PUT', error)
-    return NextResponse.json({ error: 'No se pudo guardar en el servidor.' }, { status: 500 })
+    return NextResponse.json({ error: `No se pudo guardar. ${(error as Error).message}` }, { status: 502 })
   }
 
   for (const locale of locales) revalidatePath(routes.about(locale))

@@ -20,7 +20,12 @@ function unauthorized() {
 
 export async function GET(request: Request) {
   if (!isAdmin(request)) return unauthorized()
-  return NextResponse.json({ campaigns: await getAllCampaigns({ fresh: true }) })
+  try {
+    return NextResponse.json({ campaigns: await getAllCampaigns({ fresh: true }) })
+  } catch (error) {
+    console.error('[admin/campanas] GET', error)
+    return NextResponse.json({ error: `No se pudieron leer las campañas. ${(error as Error).message}` }, { status: 502 })
+  }
 }
 
 export async function PUT(request: Request) {
@@ -40,7 +45,7 @@ export async function PUT(request: Request) {
     await saveAllCampaigns(parsed.campaigns)
   } catch (error) {
     console.error('[admin/campanas] PUT', error)
-    return NextResponse.json({ error: 'No se pudo guardar en el servidor.' }, { status: 500 })
+    return NextResponse.json({ error: `No se pudo guardar. ${(error as Error).message}` }, { status: 502 })
   }
 
   // El enlace "Campañas" del menú depende de que haya alguna publicada: se

@@ -1,12 +1,12 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
 
 import { useCart } from '@/components/cart/cart-provider'
 import { AvailabilityBadge } from '@/components/shop/availability-badge'
 import { PurchaseRow } from '@/components/shop/quick-add'
 import { IsotipoIcon } from '@/components/ui/isotipo-icon'
+import { IntentLink } from '@/components/ui/intent-link'
 import type { ProductSummary } from '@/lib/catalog/types'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -61,7 +61,7 @@ export function ProductCard({
         {/* `relative` es obligatorio: sin él, la imagen con `fill` se posiciona
             contra un ancestro más lejano y basta un padding intermedio para
             que la foto se corra. Next avisa de esto en consola. */}
-        <Link href={href} className="relative block h-full w-full">
+        <IntentLink href={href} className="relative block h-full w-full">
           <Image
             src={product.image.src}
             alt={product.image.alt}
@@ -83,7 +83,7 @@ export function ProductCard({
               className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
             />
           )}
-        </Link>
+        </IntentLink>
 
         <button
           type="button"
@@ -122,13 +122,13 @@ export function ProductCard({
         <h3
           className={`mb-3 line-clamp-2 min-h-[2.6em] font-sans text-[17px] font-normal leading-[1.3] ${style.title}`}
         >
-          <Link
+          <IntentLink
             href={href}
             title={product.name}
             className="hover:underline hover:underline-offset-4"
           >
             {product.name}
-          </Link>
+          </IntentLink>
         </h3>
 
         <PurchaseRow product={product} locale={locale} dict={dict} tone={tone} />

@@ -34,8 +34,8 @@ const repository = REPOSITORIES[source] ?? mockCatalogRepository
 function withDemoHandworkHours(base: CatalogRepository): CatalogRepository {
   return {
     ...base,
-    async getProduct(slug, locale) {
-      const product = await base.getProduct(slug, locale)
+    async getProduct(slug, locale, options) {
+      const product = await base.getProduct(slug, locale, options)
       if (!product || product.handworkHours) return product
       return { ...product, handworkHours: DEMO_HANDWORK_HOURS[slug] }
     },

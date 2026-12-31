@@ -1,12 +1,12 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 
 import { useCart } from '@/components/cart/cart-provider'
 import { useFormatPrice } from '@/components/currency/currency-provider'
 import { BagIcon } from '@/components/ui/bag-icon'
 import { buttonClass } from '@/components/ui/button'
+import { IntentLink } from '@/components/ui/intent-link'
 import type { ProductSummary } from '@/lib/catalog/types'
 import type { Dictionary } from '@/lib/i18n'
 import type { Locale } from '@/lib/i18n/config'
@@ -93,9 +93,9 @@ export function PurchaseRow({
       <span className={`font-sans text-sm ${PRICE_TONE[tone]}`}>{formatPrice(product.price)}</span>
 
       {soldOut || needsChoice ? (
-        <Link href={href} className={buttonClass('secondary', 'sm', 'w-full')}>
+        <IntentLink href={href} className={buttonClass('secondary', 'sm', 'w-full')}>
           {soldOut ? dict.shop.notifyMe : dict.product.chooseOnProduct}
-        </Link>
+        </IntentLink>
       ) : (
         <button
           type="button"
@@ -129,9 +129,9 @@ export function QuickAdd({
 
   if (soldOut || product.hasVariants) {
     return (
-      <Link href={`/${locale}/tienda/${product.slug}`} className={buttonClass('secondary', 'sm')}>
+      <IntentLink href={`/${locale}/tienda/${product.slug}`} className={buttonClass('secondary', 'sm')}>
         {soldOut ? dict.shop.notifyMe : dict.product.chooseOnProduct}
-      </Link>
+      </IntentLink>
     )
   }
 

@@ -10,6 +10,8 @@
 # Aislamiento — la copia no puede afectar al sitio real:
 #   · ruralanas.com y sus subdominios apuntan a 127.0.0.1 dentro del
 #     contenedor: ningún plugin puede llamar al sitio real ni a Dolibarr.
+#   · De dLocal Go sólo se llega al servidor de prueba (api-sbx): el de
+#     producción no está en la lista, así que desde acá no se puede cobrar.
 #   · WordPress bloquea toda salida a internet salvo Stripe, Mercado Pago,
 #     PayPal y wordpress.org (ver WP_HTTP_BLOCK_EXTERNAL abajo).
 #   · Todo mail queda atrapado en Mailpit (http://localhost:8025). No sale
@@ -64,7 +66,7 @@ services:
         // le llegue por el puerto 8080: así no redirige en círculo.
         $$_SERVER['HTTP_HOST'] = 'localhost:3020';
         define('WP_HTTP_BLOCK_EXTERNAL', true);
-        define('WP_ACCESSIBLE_HOSTS', 'api.stripe.com,*.stripe.com,*.mercadopago.com,api.mercadopago.com,*.mercadolibre.com,*.paypal.com,api.wordpress.org,downloads.wordpress.org');
+        define('WP_ACCESSIBLE_HOSTS', 'api.stripe.com,*.stripe.com,*.mercadopago.com,api.mercadopago.com,*.mercadolibre.com,*.paypal.com,api-sbx.dlocalgo.com,api.wordpress.org,downloads.wordpress.org');
         define('DISABLE_WP_CRON', true);
         define('AUTOMATIC_UPDATER_DISABLED', true);
         define('WP_DEBUG_LOG', true);

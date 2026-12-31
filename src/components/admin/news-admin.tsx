@@ -19,6 +19,7 @@ import type { AdminCategory, AdminPost } from '@/lib/blog/admin'
 
 import { adminFetch } from './admin-fetch'
 import { adminField, adminLabel, adminLink, adminNotice } from './admin-ui'
+import { uploadMedia } from './upload-media'
 
 interface Draft {
   id: number | null
@@ -74,12 +75,9 @@ const STATUS_LABEL: Record<AdminPost['status'], string> = {
 }
 
 async function uploadImage(file: File): Promise<{ id: number; url: string }> {
-  const body = new FormData()
-  body.append('file', file)
-  const response = await adminFetch('/api/admin/noticias/imagen', { method: 'POST', body })
-  const result = (await response.json().catch(() => ({}))) as { id?: number; url?: string; error?: string }
-  if (!response.ok || !result.id || !result.url) throw new Error(result.error ?? 'No se pudo subir la foto.')
-  return { id: result.id, url: result.url }
+  const { id, url } = await uploadMedia(file, { news: true })
+  if (!id) throw new Error('No se pudo subir la foto.')
+  return { id, url }
 }
 
 // ── Editor de texto ──────────────────────────────────────────────────────────

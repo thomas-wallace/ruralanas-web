@@ -15,6 +15,7 @@ import { NextResponse } from 'next/server'
 
 import { isAdmin } from '@/lib/admin/session'
 import { catalog } from '@/lib/catalog'
+import { wordpressConfigured } from '@/lib/content-store'
 import { REVIEWS_TAG, reviews } from '@/lib/reviews'
 import { defaultLocale, isLocale } from '@/lib/i18n/config'
 
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       reviews: page.reviews,
       summary: page.summary,
-      canCreate: typeof reviews.create === 'function',
+      canCreate: typeof reviews.create === 'function' && wordpressConfigured(),
       products: products
         // Sin identificador en el motor no hay a qué colgar la reseña.
         .filter((product) => product.commerceId)
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
 
   try {
     const created = await reviews.create({ productId, author, email: reviewerEmail, text, rating })
-    // La home tiene la lista cacheada: sin esto, la reseña nueva tardaría
+    // La ficha tiene la lista cacheada: sin esto, la reseña nueva tardaría
     // hasta cinco minutos en verse.
     revalidateTag(REVIEWS_TAG)
     return NextResponse.json({ review: created }, { status: 201 })

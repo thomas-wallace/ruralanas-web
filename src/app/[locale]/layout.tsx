@@ -9,6 +9,7 @@ import { CurrencyProvider } from '@/components/currency/currency-provider'
 import { getRates } from '@/lib/currency/rate'
 import { commerce } from '@/lib/commerce'
 import { SiteFooter } from '@/components/layout/site-footer'
+import { WishlistDrawer } from '@/components/wishlist/wishlist-drawer'
 import { NewsletterSignup } from '@/components/layout/newsletter-signup'
 import { SiteHeader } from '@/components/layout/site-header'
 import { about } from '@/lib/about'
@@ -84,7 +85,8 @@ export default async function LocaleLayout({
   const locale = raw as Locale
   const dict = getDictionary(locale)
   const rates = await getRates()
-  const hasCampaigns = (await listCampaigns(locale)).length > 0
+  // Sólo decide un enlace del menú: que WordPress falle no puede tirar la página.
+  const hasCampaigns = (await listCampaigns(locale).catch(() => [])).length > 0
   const aboutLinks = (await about.listSections(locale)).map((section) => ({
     href: routes.about(locale, section.slug),
     label: section.eyebrow,
@@ -115,6 +117,7 @@ export default async function LocaleLayout({
             <NewsletterSignup locale={locale} dict={dict} />
             <SiteFooter locale={locale} dict={dict} aboutLinks={aboutLinks} hasCampaigns={hasCampaigns} />
             <CartDrawer locale={locale} dict={dict} />
+            <WishlistDrawer locale={locale} dict={dict} />
           </CartProvider>
         </CurrencyProvider>
       </body>

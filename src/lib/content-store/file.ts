@@ -14,10 +14,10 @@ import 'server-only'
  */
 
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { MEDIA_TYPES, type ContentStore, type MediaExtension } from './types'
+import { MEDIA_TYPES, type ContentStore, type MediaExtension, type MediaPart, type SavedMedia } from './types'
 
 function root(): string {
   return path.resolve(
@@ -48,16 +48,26 @@ export const fileStore: ContentStore = {
     await writeAtomic(path.join(root(), `${name}.json`), `${JSON.stringify(data, null, 2)}\n`)
   },
 
-  async saveMedia(data: Buffer, extension: MediaExtension): Promise<string> {
-    const file = `${randomUUID()}.${extension}`
-    await writeAtomic(path.join(root(), 'media', file), data)
-    return `/api/medios/${file}`
+  async savePart({ id, offset, total, extension, data }: MediaPart): Promise<SavedMedia | null> {
+    const file = `${id}.${extension}`
+    const partial = path.join(root(), 'media', `${file}.parte`)
+    await mkdir(path.dirname(partial), { recursive: true })
+    const handle = await open(partial, offset === 0 ? 'w' : 'r+')
+    try {
+      if ((await handle.stat()).size < offset) throw new Error('Falta una parte anterior del archivo.')
+      await handle.write(data, 0, data.length, offset)
+    } finally {
+      await handle.close()
+    }
+    if (offset + data.length < total) return null
+    await rename(partial, path.join(root(), 'media', file))
+    return { url: `/api/medios/${file}` }
   },
 }
 
 /**
  * Ubicación, tipo y tamaño de un archivo guardado, o `null` si el nombre no es
- * uno que haya generado `saveMedia` o el archivo no existe. `/api/medios/…` lo
+ * uno que haya generado `savePart` o el archivo no existe. `/api/medios/…` lo
  * lee por partes: el video necesita pedidos por rango.
  */
 export async function findMedia(

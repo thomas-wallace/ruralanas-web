@@ -16,12 +16,15 @@ import 'server-only'
  * que se pidió.
  */
 
+import { cache } from 'react'
+
 import type { BlogRepository } from './repository'
 import { dropLeadingImage, sanitizePostHtml } from './sanitize'
 import type { BlogCategory, BlogImage, Post, PostPage, PostSummary } from './types'
 import { decodeEntities, stripTags } from '@/lib/catalog/woo-text'
 import { defaultLocale, type Locale } from '@/lib/i18n/config'
 import { localizeWpApiUrl } from '@/lib/i18n/translatepress'
+import { cachedRead, wpGetJson } from '@/lib/wordpress/read'
 
 export const BLOG_TAG = 'blog'
 
@@ -80,20 +83,13 @@ function siteOrigin(): string {
   return new URL(baseUrl()).origin
 }
 
-async function request<T>(path: string, locale: Locale): Promise<{ data: T; headers: Headers }> {
-  const response = await fetch(`${localizeWpApiUrl(baseUrl(), locale)}${path}`, {
-    headers: { accept: 'application/json' },
-    // Una noticia no es stock: una hora de caché alcanza, y publicar puede
-    // invalidar antes con POST /api/revalidate { "tags": ["blog"] }.
-    next: { revalidate: 3600, tags: [BLOG_TAG] },
-  })
+/**
+ * Diez minutos: publicar desde el admin las invalida al instante, y lo que se
+ * escribe directo en WordPress aparece solo.
+ */
+const REVALIDATE_SECONDS = 600
 
-  // WordPress responde 400 cuando se pide una página que no existe.
-  if (response.status === 400) return { data: [] as T, headers: response.headers }
-  if (!response.ok) throw new Error(`Blog WordPress: ${response.status} en ${path}`)
-
-  return { data: (await response.json()) as T, headers: response.headers }
-}
+const apiUrl = (path: string, locale: Locale) => `${localizeWpApiUrl(baseUrl(), locale)}${path}`
 
 // ── Texto ────────────────────────────────────────────────────────────────────
 
@@ -164,7 +160,7 @@ function toCategories(post: WpPost, visible: Map<string, string>): BlogCategory[
     }))
 }
 
-function toSummary(post: WpPost, visible: Map<string, string>, locale: Locale): PostSummary {
+function toSummary(post: WpPost, visible: Map<string, string>): StoredSummary {
   const context = plainText(post.content.rendered)
   const title = sentenceCase(post.title.rendered, context)
   return {
@@ -175,92 +171,116 @@ function toSummary(post: WpPost, visible: Map<string, string>, locale: Locale): 
     updatedAt: `${post.modified_gmt}Z`,
     image: toImage(post, title),
     categories: toCategories(post, visible),
-    language: locale,
     readingMinutes: readingMinutes(post.content.rendered),
   }
 }
 
-// ── Categorías ───────────────────────────────────────────────────────────────
+// ── Lectura ──────────────────────────────────────────────────────────────────
 
-async function allCategories(locale: Locale): Promise<WpCategory[]> {
-  const { data } = await request<WpCategory[]>('/categories?per_page=100&hide_empty=true', locale)
+/**
+ * Sin idioma: español y portugués leen la misma dirección y comparten la copia.
+ * Se completa al devolverla.
+ */
+type StoredSummary = Omit<PostSummary, 'language'>
+
+interface BlogIndex {
+  posts: (StoredSummary & { categorySlugs: string[] })[]
+  /** Las que sirven para filtrar. */
+  categories: BlogCategory[]
+}
+
+async function fetchPosts(locale: Locale): Promise<WpPost[]> {
+  const page = (number: number) =>
+    wpGetJson<WpPost[]>(
+      apiUrl(`/posts?per_page=100&page=${number}&_embed=wp:featuredmedia,wp:term`, locale),
+    )
+  const { data, headers } = await page(1)
+  const pages = Number(headers.get('x-wp-totalpages') ?? 1)
+  for (let number = 2; number <= pages; number += 1) data.push(...(await page(number)).data)
   return data
 }
 
 /**
- * Categorías útiles para filtrar. Se descartan la de por defecto de WordPress
- * y las que contienen todas las notas ("Noticias"): filtrar por ellas no
- * cambia nada.
+ * Todas las noticias, sin el cuerpo, y sus categorías: dos pedidos que comparten
+ * la portada, el listado, los filtros, las notas y el sitemap.
+ *
+ * Se descartan la categoría por defecto de WordPress y las que contienen todas
+ * las notas ("Noticias"): filtrar por ellas no cambia nada.
  */
-async function filterableCategories(locale: Locale): Promise<WpCategory[]> {
-  const [categories, { headers }] = await Promise.all([
-    allCategories(locale),
-    request<WpPost[]>('/posts?per_page=1&_fields=slug', locale),
-  ])
-  const total = Number(headers.get('x-wp-total') ?? 0)
-  return categories.filter(
-    (category) => category.slug !== 'uncategorized' && category.count > 0 && category.count < total,
-  )
-}
+const blogIndex = cache((locale: Locale): Promise<BlogIndex> =>
+  cachedRead<BlogIndex>({
+    key: apiUrl('/posts#indice', locale),
+    revalidate: REVALIDATE_SECONDS,
+    tags: [BLOG_TAG],
+    load: async () => {
+      const [posts, { data: all }] = await Promise.all([
+        fetchPosts(locale),
+        wpGetJson<WpCategory[]>(apiUrl('/categories?per_page=100&hide_empty=true', locale)),
+      ])
+      const useful = all.filter(
+        (category) =>
+          category.slug !== 'uncategorized' && category.count > 0 && category.count < posts.length,
+      )
+      const visible = new Map(useful.map((category) => [category.slug, category.name]))
+      return {
+        posts: posts.map((post) => ({
+          ...toSummary(post, visible),
+          categorySlugs: (post._embedded?.['wp:term']?.flat() ?? [])
+            .filter((term) => term.taxonomy === 'category')
+            .map((term) => term.slug),
+        })),
+        categories: useful.map((category) => ({
+          slug: category.slug,
+          name: sentenceCase(category.name),
+          count: category.count,
+        })),
+      }
+    },
+  }),
+)
 
 // ── Repositorio ──────────────────────────────────────────────────────────────
 
 export const wordpressBlogRepository: BlogRepository = {
   async listPosts({ locale, page = 1, perPage = 9, category }): Promise<PostPage> {
-    const categories = await filterableCategories(locale)
-    const visible = new Map(categories.map((item) => [item.slug, item.name]))
-
-    const search = new URLSearchParams({
-      per_page: String(perPage),
-      page: String(page),
-      _embed: 'wp:featuredmedia,wp:term',
-    })
-    if (category) {
-      const match = (await allCategories(locale)).find((item) => item.slug === category)
-      if (!match) return { posts: [], total: 0, totalPages: 0, page }
-      search.set('categories', String(match.id))
-    }
-
-    const { data, headers } = await request<WpPost[]>(`/posts?${search}`, locale)
+    const { posts } = await blogIndex(locale)
+    const matching = category ? posts.filter((post) => post.categorySlugs.includes(category)) : posts
     return {
-      posts: data.map((post) => toSummary(post, visible, locale)),
-      total: Number(headers.get('x-wp-total') ?? data.length),
-      totalPages: Number(headers.get('x-wp-totalpages') ?? 1),
+      posts: matching
+        .slice((page - 1) * perPage, page * perPage)
+        .map(({ categorySlugs: _, ...post }) => ({ ...post, language: locale })),
+      total: matching.length,
+      totalPages: Math.ceil(matching.length / perPage),
       page,
     }
   },
 
   async getPost(slug, locale) {
-    const [categories, { data }] = await Promise.all([
-      filterableCategories(locale),
-      request<WpPost[]>(
-        `/posts?slug=${encodeURIComponent(slug)}&_embed=wp:featuredmedia,wp:term`,
-        locale,
-      ),
-    ])
-    const post = data[0]
-    if (!post) return null
+    const summary = (await blogIndex(locale)).posts.find((post) => post.slug === slug)
+    // Lo que no está en el índice no se pregunta: una dirección inventada no
+    // puede costarle un pedido a WordPress.
+    if (!summary) return null
 
-    const summary = toSummary(
-      post,
-      new Map(categories.map((item) => [item.slug, item.name])),
-      locale,
-    )
-    const html = dropLeadingImage(sanitizePostHtml(post.content.rendered, siteOrigin()), summary.image?.src)
-    return { ...summary, html } satisfies Post
+    const url = apiUrl(`/posts?slug=${encodeURIComponent(slug)}&_fields=content`, locale)
+    const content = await cachedRead<string | null>({
+      key: url,
+      revalidate: REVALIDATE_SECONDS,
+      tags: [BLOG_TAG],
+      load: async () => (await wpGetJson<Pick<WpPost, 'content'>[]>(url)).data[0]?.content.rendered ?? null,
+    })
+    if (content === null) return null
+
+    const { categorySlugs: _, ...post } = summary
+    const html = dropLeadingImage(sanitizePostHtml(content, siteOrigin()), summary.image?.src)
+    return { ...post, language: locale, html } satisfies Post
   },
 
   async listCategories(locale) {
-    return (await filterableCategories(locale)).map((category) => ({
-      slug: category.slug,
-      name: sentenceCase(category.name),
-      count: category.count,
-    }))
+    return (await blogIndex(locale)).categories
   },
 
   async listSlugs() {
     // Los slugs son los mismos en todos los idiomas.
-    const { data } = await request<{ slug: string }[]>('/posts?per_page=100&_fields=slug', defaultLocale)
-    return data.map((post) => post.slug)
+    return (await blogIndex(defaultLocale)).posts.map((post) => post.slug)
   },
 }

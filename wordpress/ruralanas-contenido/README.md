@@ -1,44 +1,56 @@
 # Ruralanas · Contenido de la tienda (plugin de WordPress)
 
-Guarda en el WordPress de ruralanas.com lo que se edita desde el admin de la
-tienda nueva —línea de tiempo de Nosotros, campañas, mapa de países—, anota el
-país de cada pedido pagado para el mapa y le da a la tienda permiso para
-escribir noticias (entradas comunes de WordPress, las mismas que lee la web). No tiene pantallas: la tienda le habla
-por la API REST (`/wp-json/ruralanas/v1/…`).
+Guarda en el WordPress de ruralanas.com lo que se edita desde el admin de la tienda nueva:
+campañas, noticias, línea de tiempo de Nosotros, mapa de países, reseñas y sus fotos y
+videos. También anota el país de cada pedido pagado, para el mapa. No tiene pantallas: la
+tienda le habla por la API REST (`/wp-json/ruralanas/v1/…`).
 
 ## Instalar en producción
 
-Cambia WordPress de producción: hacerlo con backup verificado y avisando.
+Cambia WordPress de producción: con respaldo verificado y avisando.
 
-1. Comprimir esta carpeta (`ruralanas-contenido/`) en un zip y subirlo en
-   Plugins → Añadir nuevo → Subir plugin. Activarlo.
-2. Usuarios → Añadir nuevo: un usuario sólo para la tienda (por ejemplo
-   `tienda-contenido`) con el rol **Ruralanas · Contenido de la tienda**. Nunca un
-   administrador: ese rol sólo puede leer y escribir estos documentos, subir
-   archivos a la biblioteca y escribir, publicar y mandar a la papelera
-   noticias. No toca páginas, productos, pedidos ni ajustes, y WordPress limpia
-   el HTML que manda (no tiene `unfiltered_html`).
-3. En el perfil de ese usuario → Contraseñas de aplicación → crear una llamada
-   "Tienda". Copiarla (WordPress la muestra una sola vez).
-4. En Vercel (o donde corra la tienda), variables de entorno:
-   ```
-   CONTENT_STORE=wordpress
-   CONTENT_WP_USER=tienda-contenido
-   CONTENT_WP_APP_PASSWORD=<la contraseña de aplicación>
-   ```
-   `WP_API_URL` ya está (es la del blog). Volver a desplegar.
-5. En la tienda: Admin → Mapa → "Buscar países en pedidos anteriores", una vez.
+1. **Respaldo.** cPanel → Backup → descargar la base de datos.
+2. **Plugin.** WordPress → Plugins → Añadir nuevo → Subir plugin → `ruralanas-contenido.zip`
+   → Instalar → Activar. El zip se arma con `python wordpress/empaquetar.py`.
+3. **Usuario.** Usuarios → Añadir nuevo:
+   - nombre `tienda-contenido`, con un correo propio que no use otra cuenta;
+   - contraseña: la que genera WordPress (no hace falta guardarla: no abre el panel);
+   - sin tildar "Enviar al usuario un correo";
+   - perfil **Ruralanas · Contenido de la tienda**. Nunca Administrador ni Editor.
+4. **Contraseña de aplicación.** Usuarios → `tienda-contenido` → Editar → Contraseñas de
+   aplicación → nombre `Tienda Vercel` → Añadir. Se muestra una sola vez.
+5. **Vercel** → Settings → Environment Variables (Production), como Sensitive:
+   `CONTENT_STORE=wordpress`, `CONTENT_WP_USER=tienda-contenido` y
+   `CONTENT_WP_APP_PASSWORD` con la del paso 4. `WP_API_URL` ya está. Volver a desplegar.
+6. En la tienda: Admin → Mapa → "Buscar países en pedidos anteriores", una vez.
 
-Opcional, para que un país nuevo aparezca en el mapa al instante y no en menos de
-una hora: en `wp-config.php`,
+Para cortar el acceso: revocar la contraseña de aplicación, o desactivar el plugin.
+
+Opcional, para que un país nuevo aparezca en el mapa al instante y no en menos de una hora,
+en `wp-config.php`:
 ```php
 define('RURALANAS_TIENDA_URL', 'https://ruralanas.com');
 define('RURALANAS_REVALIDATE_TOKEN', '<el mismo REVALIDATE_TOKEN de la tienda>');
 ```
 
+## Qué puede hacer ese usuario
+
+| Puede | No puede |
+|---|---|
+| Leer y guardar los documentos del admin | Entrar al panel de WordPress ni usar XML-RPC |
+| Escribir, publicar y mandar a la papelera noticias | Borrar noticias para siempre |
+| Subir fotos (15 MB) y videos (200 MB) | Cambiar o borrar archivos de la biblioteca |
+| Publicar reseñas | Editarlas o borrarlas |
+| Ver a qué países se vendió | Ver pedidos, clientes, productos, páginas, usuarios o ajustes |
+
+WordPress limpia además el HTML que manda (no tiene `unfiltered_html`).
+
 ## Qué guarda y dónde
 
 - Cada documento es una opción `ruralanas_doc_{nombre}` (sin carga automática).
+- Fotos y videos, en la biblioteca de medios. Llegan en partes a la carpeta temporal del
+  servidor, fuera de la web; lo que quede a medias se borra al otro día.
+- Las reseñas, en Productos → Reseñas, como cualquier otra.
 - Los países con ventas, en `ruralanas_paises_ventas`: el primer pedido pagado
   ("procesando" o "completado") a cada país. Es idempotente; no cuenta pedidos.
 - Desactivar el plugin no rompe la tienda: deja de guardar y el sitio muestra el

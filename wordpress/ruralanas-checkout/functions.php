@@ -80,6 +80,10 @@ function ruralanas_checkout_t(string $key): string {
 			'account'     => 'Tu cuenta',
 			'thanks'      => 'Gracias por tu compra',
 			'thanksLead'  => 'Cada pieza la tejió a mano una artesana del campo uruguayo. Te escribimos cuando salga tu pedido.',
+			'failed'      => 'El pago no se completó',
+			'failedLead'  => 'No se te cobró nada. Podés volver a intentarlo o usar otra tarjeta.',
+			'card'        => 'Tarjeta de crédito o débito',
+			'cardLead'    => 'Pagás en la página segura de dLocal Go y después volvés a la tienda.',
 			'help'        => '¿Dudas con tu compra? Escribinos a contacto@ruralanas.com',
 		],
 		'en' => [
@@ -91,6 +95,10 @@ function ruralanas_checkout_t(string $key): string {
 			'account'     => 'Your account',
 			'thanks'      => 'Thank you for your order',
 			'thanksLead'  => 'Every piece was hand-knitted by an artisan in rural Uruguay. We will write to you when your order ships.',
+			'failed'      => 'Your payment was not completed',
+			'failedLead'  => 'You have not been charged. You can try again or use another card.',
+			'card'        => 'Credit or debit card',
+			'cardLead'    => 'You pay on dLocal Go’s secure page and then come back to the shop.',
 			'help'        => 'Questions about your order? Write to contacto@ruralanas.com',
 		],
 	];
@@ -107,9 +115,49 @@ function ruralanas_checkout_shop_url(): string {
 	return $home . '/' . ruralanas_checkout_lang() . '/tienda';
 }
 
+require_once __DIR__ . '/dlocal-go.php';
+
+/** El pedido de la página "pedido recibido", sólo si la clave del enlace es la suya. */
+function ruralanas_checkout_received_order(): ?WC_Order {
+	$order = wc_get_order(absint(get_query_var('order-received')));
+	$key = isset($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
+	return $order instanceof WC_Order && $key !== '' && hash_equals($order->get_order_key(), $key) ? $order : null;
+}
+
+/**
+ * Al volver de dLocal Go, su plugin recién consulta si el pago entró cuando la
+ * página ya está armada: un pago rechazado mostraba "Gracias por tu compra". Se
+ * hace la misma consulta antes, así la página dice lo que de verdad pasó.
+ */
+add_action('template_redirect', function () {
+	if (!function_exists('is_order_received_page') || !is_order_received_page()) {
+		return;
+	}
+	$order = ruralanas_checkout_received_order();
+	if (!$order || $order->get_payment_method() !== 'dlocal_go' || !$order->has_status('pending')) {
+		return;
+	}
+	$gateway = WC()->payment_gateways()->payment_gateways()['dlocal_go'] ?? null;
+	if ($gateway && method_exists($gateway, 'check_payment_status_on_return')) {
+		$gateway->check_payment_status_on_return($order->get_id());
+	}
+}, 5);
+
+/** El medio de pago, en el idioma del checkout. */
+add_filter('woocommerce_gateway_title', function ($title, $id) {
+	return $id === 'dlocal_go' && !is_admin() ? ruralanas_checkout_t('card') : $title;
+}, 10, 2);
+add_filter('woocommerce_gateway_description', function ($text, $id) {
+	return $id === 'dlocal_go' && !is_admin() ? ruralanas_checkout_t('cardLead') : $text;
+}, 10, 2);
+
 /** Título y bajada de la franja superior según la página de Woo. */
 function ruralanas_checkout_heading(): array {
 	if (function_exists('is_order_received_page') && is_order_received_page()) {
+		$order = ruralanas_checkout_received_order();
+		if ($order && $order->has_status(['failed', 'cancelled'])) {
+			return [ruralanas_checkout_t('failed'), ruralanas_checkout_t('failedLead')];
+		}
 		return [ruralanas_checkout_t('thanks'), ruralanas_checkout_t('thanksLead')];
 	}
 	if (function_exists('is_checkout') && is_checkout()) {
